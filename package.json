@@ -1,0 +1,9 @@
+{
+  "name": "dashboard-inteligencia-comercial-2026",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard Ejecutivo de Inteligencia Comercial 2026 conectado a Google Sheets mediante Apps Script API",
+  "scripts": {
+    "start": "npx serve ."
+  }
+}

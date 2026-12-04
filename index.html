@@ -1,0 +1,3026 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Ejecutivo de Inteligencia Comercial 2026</title>
+
+  <!-- Tipografía ejecutiva Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS y Chart.js por CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Configuración de conexión con Google Apps Script API -->
+  <script src="./config.js"></script>
+
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .scroll-fino::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-fino::-webkit-scrollbar-track { background: #f1f5f9; }
+    .scroll-fino::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .scroll-fino::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    select, input[type="number"], input[type="text"], input[type="password"] {
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+    .estado-mapa-path {
+      transition: opacity 0.18s ease, filter 0.18s ease;
+      cursor: pointer;
+    }
+    .estado-mapa-path:hover {
+      filter: brightness(0.88);
+    }
+  </style>
+</head>
+
+<body class="min-h-screen antialiased">
+  <!-- PANTALLA DE CARGA INICIAL -->
+  <div id="loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/90 text-white backdrop-blur-sm">
+    <div class="h-12 w-12 animate-spin rounded-full border-4 border-blue-500 border-t-transparent"></div>
+    <p class="mt-4 text-base font-semibold tracking-wide">Cargando Inteligencia Comercial 2026...</p>
+    <p class="mt-1 text-xs text-slate-400">Sincronizando ventas, cartera y metas desde Google Sheets</p>
+  </div>
+
+  <!-- CABECERA EJECUTIVA + BARRA GLOBAL DE FILTROS -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
+            <svg class="h-5 w-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 14l4-4 3 3 5-6" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                Inteligencia Comercial & Control de Metas
+              </h1>
+              <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                Meta 2026: <span id="badgeMetaGlobal">$4,890,000</span>
+              </span>
+            </div>
+            <p id="subtituloCorte" class="text-xs text-slate-500">Conectando con Google Sheets...</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs">
+            <span class="font-semibold text-slate-500">Criterio $:</span>
+            <select id="selMetrica" class="bg-transparent font-semibold text-slate-800 cursor-pointer">
+              <option value="vb" selected>Venta Real (Base Imponible)</option>
+              <option value="vc">Contrato Total (c/VIVA)</option>
+              <option value="vf">Factura Equipo (c/IVA)</option>
+            </select>
+          </div>
+
+          <button id="btnIdioma" type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            title="Translate dashboard to English">
+            <svg class="h-3.5 w-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+            </svg>
+            <span id="txtBtnIdioma">English</span>
+          </button>
+
+          <button id="btnResetFiltros" type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <svg class="h-3.5 w-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            Limpiar Filtros
+          </button>
+
+          <button id="btnRefrescar" type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            title="Releer datos frescos desde Google Sheets">
+            <svg class="h-3.5 w-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Sincronizar
+          </button>
+
+          <button id="btnAbrirModal" type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            Configurar Metas
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila Inferior: 6 Filtros Dinámicos Globales -->
+      <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Año</label>
+          <select id="fAnio" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mes</label>
+          <select id="fMes" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Vendedor</label>
+          <select id="fVendedor" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Línea de Producto</label>
+          <select id="fLinea" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Estado</label>
+          <select id="fEstado" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Ciudad</label>
+          <select id="fCiudad" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"></select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
+
+    <!-- BANNER DE ERROR SI FALLA LECTURA O FALTA CONFIGURAR URL -->
+    <div id="cajaError" class="hidden rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"></div>
+
+    <!-- SECCIÓN 1: KPIs PRINCIPALES (4 TARJETAS SUPERIORES) -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ventas Reales vs. Meta</span>
+          <span id="kpi1YoY" class="rounded-full px-2 py-0.5 text-[11px] font-bold"></span>
+        </div>
+        <div id="kpi1Valor" class="mt-2 text-2xl font-extrabold text-slate-900">$0</div>
+        <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+          <span>Meta periodo: <strong id="kpi1Meta" class="text-slate-700">$0</strong></span>
+          <span id="kpi1Pct" class="font-bold text-blue-600">0%</span>
+        </div>
+        <div class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div id="kpi1Barra" class="h-full rounded-full bg-blue-600 transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Proyección Cierre (Run Rate)</span>
+          <span id="kpi2Badge" class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">Ritmo actual</span>
+        </div>
+        <div id="kpi2Valor" class="mt-2 text-2xl font-extrabold text-slate-900">$0</div>
+        <p id="kpi2Detalle" class="mt-1 text-xs text-slate-500">Calculando ritmo diario...</p>
+        <p id="kpi2Brecha" class="mt-2 text-xs font-semibold text-slate-700"></p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ticket Promedio (AOV)</span>
+          <span id="kpi3YoY" class="rounded-full px-2 py-0.5 text-[11px] font-bold"></span>
+        </div>
+        <div id="kpi3Valor" class="mt-2 text-2xl font-extrabold text-slate-900">$0</div>
+        <p class="mt-1 text-xs text-slate-500">Promedio por Nota de Entrega facturada</p>
+        <p id="kpi3Sub" class="mt-2 text-xs font-medium text-slate-600"></p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pedidos y Unidades</span>
+          <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">Operación</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi4Pedidos" class="text-2xl font-extrabold text-slate-900">0</span>
+          <span class="text-xs font-semibold text-slate-500">pedidos únicos</span>
+        </div>
+        <div class="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-xs text-slate-600">
+          <span>Equipos (<code class="text-[11px]">Device</code>): <strong id="kpi4Equipos" class="text-slate-900">0</strong></span>
+          <span>Ítems totales: <strong id="kpi4Unidades" class="text-slate-900">0</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 2: 5 TARJETAS GERENCIALES CENTRADAS EN LA MISMA LÍNEA -->
+    <section class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div class="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3.5 text-center shadow-sm">
+        <span class="text-xs font-semibold text-slate-500">Ingreso Financiero VIVA</span>
+        <div id="kpi5Valor" class="my-1.5 text-xl font-extrabold text-slate-900">$0</div>
+        <div id="kpi5Sub" class="text-[11px] text-slate-500">Mix modalidades</div>
+      </div>
+
+      <div class="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3.5 text-center shadow-sm">
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+          <span class="font-semibold text-slate-500">Ventas de contado</span>
+          <span id="kpi6PctPart" class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">0.0%</span>
+        </div>
+        <div id="kpi6Valor" class="my-1.5 text-xl font-extrabold text-slate-900">$0</div>
+        <div id="kpi6Sub" class="text-[11px] text-slate-500">Modalidad CASH (Col. R)</div>
+      </div>
+
+      <div class="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3.5 text-center shadow-sm">
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+          <span class="font-semibold text-slate-500">Créditos menores a 12 meses</span>
+          <span id="kpi6bPctPart" class="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-bold text-sky-700">0.0%</span>
+        </div>
+        <div id="kpi6bValor" class="my-1.5 text-xl font-extrabold text-slate-900">$0</div>
+        <div id="kpi6bSub" class="text-[11px] text-slate-500">Modalidad CREDIT BNH (Col. R)</div>
+      </div>
+
+      <div class="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3.5 text-center shadow-sm">
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+          <span class="font-semibold text-slate-500">Ventas a crédito</span>
+          <span id="kpi7PctPart" class="rounded-full bg-blue-50 px-2 py-0.5 text-[10.5px] font-bold text-blue-700">0.0%</span>
+        </div>
+        <div id="kpi7Valor" class="my-1.5 text-xl font-extrabold text-slate-900">$0</div>
+        <div id="kpi7Sub" class="text-[11px] text-slate-500">Modalidad CREDIT (Col. R)</div>
+      </div>
+
+      <div class="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3.5 text-center shadow-sm sm:col-span-2 lg:col-span-1">
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+          <span class="font-semibold text-slate-500">Comisiones Comerciales</span>
+          <span id="kpi8Tasa" class="rounded-full bg-purple-50 px-2 py-0.5 text-[10.5px] font-bold text-purple-700">0% s/Base</span>
+        </div>
+        <div id="kpi8Valor" class="my-1.5 text-xl font-extrabold text-slate-900">$0</div>
+        <div id="kpi8Sub" class="text-[11px] text-slate-500">Nómina vs. Freelance</div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 3: GRÁFICOS TEMPORALES -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-start justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Comparativo Anual por Mes (2024 vs. 2025 vs. 2026)</h2>
+            <p class="text-xs text-slate-500">Respeta filtros de Vendedor, Línea y Estado para comparar desempeño interanual</p>
+          </div>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartAnual"></canvas>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-start justify-between">
+          <div>
+            <h2 id="tituloEvolucion" class="text-sm font-bold text-slate-900">Evolución Mensual vs. Curva de Meta 2026</h2>
+            <p class="text-xs text-slate-500">Barra en 3 segmentos: Contado (% en etiqueta) + Créd. &lt;12m + Crédito · Línea: Meta</p>
+          </div>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartMeta"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 4: VENDEDORES, GEOGRAFÍA Y MIX DE LÍNEAS -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
+        <div class="mb-3 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Ranking de Vendedores (Venta Real vs. Meta)</h2>
+            <p class="text-xs text-slate-500">Top 10 asesores ordenados por facturación en el periodo</p>
+          </div>
+        </div>
+        <div class="relative h-80">
+          <canvas id="chartVendedores"></canvas>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-4">
+        <div class="mb-3">
+          <h2 class="text-sm font-bold text-slate-900">Distribución Geográfica (Top Estados)</h2>
+          <p class="text-xs text-slate-500">Participación territorial acumulada en USD</p>
+        </div>
+        <div class="relative h-80">
+          <canvas id="chartEstados"></canvas>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
+        <div class="mb-3">
+          <h2 class="text-sm font-bold text-slate-900">Mix por Línea de Producto</h2>
+          <p class="text-xs text-slate-500">Participación por especialidad médica</p>
+        </div>
+        <div class="relative h-80">
+          <canvas id="chartLineas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 4B: MAPA DE VENEZUELA POR REGIÓN & UNIDADES POR ESTADO -->
+    <section class="space-y-6">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Mapa de Venezuela por Región Comercial (Venta vs. Meta y % Participación)</h2>
+            <p id="subtituloMetaMapaVE" class="text-xs text-slate-500">Comparativa regional frente a Meta Anual (se divide ÷ 12 automáticamente al filtrar un mes)</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700" id="badgeTotalMapaVE">Total: $0</span>
+            <button id="btnAbrirModalRegiones" type="button"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800">
+              <svg class="h-3.5 w-3.5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+              Metas por Región
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-center">
+          <div class="relative rounded-xl border border-slate-100 bg-slate-50/70 p-2 sm:p-3 lg:col-span-7">
+            <div id="contenedorMapaVE" class="relative flex min-h-[430px] w-full items-center justify-center"></div>
+            <div id="tooltipMapaVE" class="pointer-events-none absolute z-20 hidden rounded-xl bg-slate-900/95 px-3.5 py-2.5 text-xs text-white shadow-xl"></div>
+          </div>
+
+          <div class="lg:col-span-5">
+            <div class="overflow-x-auto rounded-xl border border-slate-200 scroll-fino">
+              <table class="w-full text-left text-xs">
+                <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+                  <tr>
+                    <th class="px-3 py-2.5">Región</th>
+                    <th class="px-2 py-2.5 text-right">Venta ($)</th>
+                    <th class="px-2 py-2.5 text-right">Meta ($)</th>
+                    <th class="px-2 py-2.5 text-right">% Logro</th>
+                    <th class="px-2 py-2.5 text-right">% Part.</th>
+                    <th class="px-2 py-2.5 text-right">QTY</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaRegionesVEBody" class="divide-y divide-slate-100"></tbody>
+                <tfoot id="tablaRegionesVEFoot" class="border-t-2 border-slate-200 bg-slate-900 text-white font-bold"></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Unidades Vendidas por Estado y Cobertura Nacional (Sin Dependencias Federales)</h2>
+            <p class="text-xs text-slate-500">Evaluación de los 24 estados · Azul: Activos · Gris: Estados Prohibidos (Banned Zone) · Rojo: Sin presencia</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="badgeEstadosConPresencia" class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">Con presencia: 0 / 24</span>
+            <span id="badgeEstadosSinPresencia" class="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700">Sin presencia: 0</span>
+            <div class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
+              <span class="font-semibold text-slate-500">Conteo:</span>
+              <select id="selTipoUnidadEstado" class="bg-transparent font-semibold text-slate-800 cursor-pointer">
+                <option value="dev" selected>Equipos (Device)</option>
+                <option value="utot">Ítems Totales</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative h-[600px]">
+          <canvas id="chartUnidadesEstado"></canvas>
+        </div>
+
+        <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50/60 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wide text-rose-800">Estados sin presencia comercial en el periodo (0 unidades):</span>
+          </div>
+          <div id="listaEstadosSinPresencia" class="mt-2 flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 5: TABLA EJECUTIVA DE CUMPLIMIENTO POR VENDEDOR -->
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Matriz Detallada de Desempeño Comercial por Vendedor</h2>
+          <p class="text-xs text-slate-500">Detalle de ventas, meta proporcional del filtro activo, % de logro, pedidos y ticket promedio</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto scroll-fino">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+            <tr>
+              <th class="px-3 py-2.5">Vendedor</th>
+              <th class="px-3 py-2.5">Esquema</th>
+              <th class="px-3 py-2.5 text-right">Venta Real</th>
+              <th class="px-3 py-2.5 text-right">Meta Periodo</th>
+              <th class="px-3 py-2.5 text-right">% Logro</th>
+              <th class="px-3 py-2.5 text-right">Pedidos</th>
+              <th class="px-3 py-2.5 text-right">Ticket Prom.</th>
+              <th class="px-3 py-2.5 text-right">Ingreso VIVA</th>
+            </tr>
+          </thead>
+          <tbody id="tablaVendedoresBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL INTERACTIVO DE GESTIÓN DE METAS POR VENDEDOR -->
+  <div id="modalMetas" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <div class="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 bg-slate-900 px-6 py-4 text-white">
+        <div>
+          <h3 class="text-base font-bold">Configuración Dinámica de Metas 2026</h3>
+          <p class="text-xs text-slate-300">Edita cuotas mes a mes por asesor y guarda directamente en la pestaña <code class="text-blue-300">Metas_2026</code></p>
+        </div>
+        <button id="btnCerrarModal" type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4 sm:grid-cols-3">
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-500">Meta Global Anual (USD)</label>
+          <input id="inpMetaGlobal" type="number" step="1000" min="0"
+            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-900" />
+        </div>
+        <div>
+          <span class="block text-[11px] font-bold uppercase text-slate-500">Suma Metas Individuales</span>
+          <div id="txtSumaIndividual" class="mt-1.5 text-lg font-extrabold text-slate-900">$0</div>
+        </div>
+        <div>
+          <span class="block text-[11px] font-bold uppercase text-slate-500">Balance vs. Meta Global</span>
+          <div id="badgeBalanceModal" class="mt-1 inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-bold">
+            Calculando...
+          </div>
+        </div>
+      </div>
+
+      <div class="grid flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 md:grid-cols-12 scroll-fino">
+        <div class="space-y-3 md:col-span-5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase text-slate-600">Seleccionar Vendedor</label>
+            <button id="btnAgregarVendedorModal" type="button"
+              class="text-xs font-semibold text-blue-600 hover:underline">+ Añadir asesor</button>
+          </div>
+
+          <select id="selVendedorModal" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800"></select>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Cuota Anual del Vendedor Seleccionado</div>
+            <div id="txtTotalVendedorModal" class="mt-1 text-xl font-extrabold text-blue-700">$0</div>
+            <div id="txtPesoVendedorModal" class="text-xs text-slate-500">0% de la meta global</div>
+
+            <div class="mt-3 border-t border-slate-200 pt-3">
+              <label class="block text-[11px] font-semibold text-slate-600">Asignación rápida anual para este asesor:</label>
+              <div class="mt-1 flex gap-2">
+                <input id="inpAnualRapido" type="number" step="500" min="0" placeholder="Ej. 480000"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs" />
+                <button id="btnRepartir12" type="button"
+                  class="shrink-0 rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-900">
+                  ÷ 12 meses
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 scroll-fino" id="listaResumenMetas"></div>
+        </div>
+
+        <div class="md:col-span-7">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="text-xs font-bold uppercase text-slate-600">Desglose Mensual 2026 (USD)</span>
+            <button id="btnEliminarVendedorModal" type="button" class="text-xs font-medium text-red-600 hover:underline">
+              Quitar asesor de metas
+            </button>
+          </div>
+          <div id="gridMesesModal" class="grid grid-cols-2 gap-3 sm:grid-cols-3"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnRecalcPonderado" type="button"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Sugerir Ponderado (Histórico)
+          </button>
+          <button id="btnRecalcEquitativo" type="button"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Repartir 100% Equitativo
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="msgEstadoModal" class="text-xs font-medium text-slate-600"></span>
+          <button id="btnCancelarModal" type="button"
+            class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Cancelar
+          </button>
+          <button id="btnGuardarMetas" type="button"
+            class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
+            Guardar en Google Sheets
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURACIÓN DE METAS ANUALES POR REGIÓN -->
+  <div id="modalMetasRegiones" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 bg-slate-900 px-6 py-4 text-white">
+        <div>
+          <h3 class="text-base font-bold">Configurar Metas Anuales por Región</h3>
+          <p class="text-xs text-slate-300">Se guardan en <code class="text-blue-300">Metas_Regiones_2026</code> y se dividen ÷ 12 al filtrar un mes</p>
+        </div>
+        <button id="btnCerrarModalRegiones" type="button" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 border-b border-slate-200 bg-slate-50 px-6 py-3.5 sm:grid-cols-3">
+        <div>
+          <span class="block text-[11px] font-bold uppercase text-slate-500">Meta Global Referencia</span>
+          <div id="txtMetaGlobalRefRegion" class="mt-1 text-base font-extrabold text-slate-800">$0</div>
+        </div>
+        <div>
+          <span class="block text-[11px] font-bold uppercase text-slate-500">Suma 6 Regiones (Anual)</span>
+          <div id="txtSumaRegionesModal" class="mt-1 text-base font-extrabold text-blue-700">$0</div>
+        </div>
+        <div>
+          <span class="block text-[11px] font-bold uppercase text-slate-500">Balance vs. Meta Global</span>
+          <div id="badgeBalanceRegionesModal" class="mt-1 inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold">
+            Calculando...
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 scroll-fino">
+        <div id="listaInputsRegionesModal" class="space-y-3"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnSugerirRegionesHist" type="button"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Sugerir según Historial
+          </button>
+          <button id="btnRepartirRegionesEq" type="button"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Partes Iguales
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="msgEstadoModalRegiones" class="text-xs font-medium text-slate-600"></span>
+          <button id="btnCancelarModalRegiones" type="button"
+            class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            Cancelar
+          </button>
+          <button id="btnGuardarMetasRegiones" type="button"
+            class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
+            Guardar Metas Regionales
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- LÓGICA DE APLICACIÓN ADAPTADA A VERCEL + FETCH API                     -->
+  <!-- ====================================================================== -->
+  <script>
+    const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const COLORES_LINEAS = ['#2563eb', '#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b', '#14b8a6'];
+
+    const APP = {
+      ventas: [],
+      metas: { global: 4890000, vendedores: [] },
+      metasRegiones: [],
+      borradorMetasRegiones: null,
+      anioMeta: 2026,
+      tieneCiudad: false,
+      borradorMetas: null,
+      vendedorModalIdx: 0,
+      charts: {},
+      geoVenezuela: null,
+      cargandoGeoVE: false
+    };
+
+    /* ===================================================================== */
+    /* CLIENTE HTTP FETCH PARA CONECTAR VERCEL CON GOOGLE APPS SCRIPT        */
+    /* ===================================================================== */
+    async function llamarAPI(action, extras = {}) {
+      const cfg = window.DASHBOARD_CONFIG || {};
+      const url = String(cfg.APPS_SCRIPT_URL || '').trim();
+
+      if (!url || url === 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT') {
+        throw new Error(
+          'Falta configurar APPS_SCRIPT_URL en el archivo config.js. Pega allí la URL terminada en /exec de tu Google Apps Script.'
+        );
+      }
+
+      const cuerpo = {
+        action,
+        token: cfg.API_TOKEN || '',
+        ...extras
+      };
+
+      // Usamos Content-Type: text/plain para evitar errores CORS preflight con Google Apps Script
+      const respuesta = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(cuerpo),
+        redirect: 'follow'
+      });
+
+      if (!respuesta.ok) {
+        throw new Error('Error HTTP ' + respuesta.status + ' al conectar con Apps Script.');
+      }
+
+      return await respuesta.json();
+    }
+
+    function verificarPinOpcional() {
+      const cfg = window.DASHBOARD_CONFIG || {};
+      const pinReq = String(cfg.PIN_ACCESO || '').trim();
+      if (!pinReq) return true;
+      if (sessionStorage.getItem('dash_pin_ok') === '1') return true;
+
+      const ingresado = prompt('Ingresa el PIN de acceso al Dashboard Comercial:');
+      if (ingresado === pinReq) {
+        sessionStorage.setItem('dash_pin_ok', '1');
+        return true;
+      }
+      alert('PIN incorrecto.');
+      return false;
+    }
+
+    /* ----------------------- FORMATO DE MONEDA Y % ----------------------- */
+    const fmtUSD = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
+    const fmtCompacto = (n) => {
+      const abs = Math.abs(n || 0);
+      if (abs >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+      if (abs >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'k';
+      return fmtUSD(n);
+    };
+    const fmtPct = (n) => (isFinite(n) ? n.toFixed(1) + '%' : '0.0%');
+
+    /* --- CLASIFICACIÓN DE LAS 3 MODALIDADES EN COLUMNA AB ---------------- */
+    function normalizarModalidadAB_(mod) {
+      return String(mod || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    }
+    function esVentaContado_(mod) {
+      return normalizarModalidadAB_(mod) === 'CASH';
+    }
+    function esCreditoMenor12m_(mod) {
+      return normalizarModalidadAB_(mod) === 'CREDIT BNH';
+    }
+    function esVentaCredito_(mod) {
+      return normalizarModalidadAB_(mod) === 'CREDIT';
+    }
+
+    /* -------------------------- INICIALIZACIÓN --------------------------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      enlazarEventos();
+      precargarGeoJSONVenezuela();
+      if (verificarPinOpcional()) {
+        cargarServidor(false);
+      } else {
+        document.getElementById('loader').classList.add('hidden');
+        mostrarError('Acceso bloqueado: recarga la página e ingresa el PIN correcto.');
+      }
+    });
+
+    async function cargarServidor(forzar) {
+      document.getElementById('loader').classList.remove('hidden');
+      document.getElementById('cajaError').classList.add('hidden');
+
+      try {
+        const res = await llamarAPI('getDashboardData', { forzar: !!forzar });
+        document.getElementById('loader').classList.add('hidden');
+        if (!res || !res.ok) {
+          mostrarError(res && res.error ? res.error : 'Respuesta inesperada del servidor.');
+          return;
+        }
+        APP.ventas = res.ventas || [];
+        APP.metas = res.metas || { global: 4890000, vendedores: [] };
+        APP.metasRegiones = res.metasRegiones || [];
+        APP.anioMeta = res.anioMeta || 2026;
+        APP.tieneCiudad = !!res.tieneCiudad;
+
+        poblarSelectoresIniciales();
+        renderizarTodo();
+      } catch (err) {
+        document.getElementById('loader').classList.add('hidden');
+        mostrarError(err && err.message ? err.message : String(err));
+      }
+    }
+
+    function mostrarError(msg) {
+      const box = document.getElementById('cajaError');
+      box.textContent = 'Error al leer Google Sheets: ' + msg;
+      box.classList.remove('hidden');
+    }
+
+    /* ----------------------- FILTROS DINÁMICOS --------------------------- */
+    function valoresUnicos(arr) {
+      return Array.from(new Set(arr.filter(Boolean))).sort((a, b) => String(a).localeCompare(String(b), 'es'));
+    }
+
+    function poblarSelectoresIniciales() {
+      const anios = Array.from(new Set(APP.ventas.map(v => v.y))).sort((a, b) => b - a);
+      const selAnio = document.getElementById('fAnio');
+      selAnio.innerHTML = `<option value="ALL">Todos los años</option>` +
+        anios.map(y => `<option value="${y}">${y}</option>`).join('');
+      selAnio.value = anios.includes(APP.anioMeta) ? String(APP.anioMeta) : (anios[0] ? String(anios[0]) : 'ALL');
+
+      const selMes = document.getElementById('fMes');
+      selMes.innerHTML = `<option value="ALL">Todos los meses</option>` +
+        MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+
+      llenarOpciones('fVendedor', 'Todos los vendedores', valoresUnicos([
+        ...APP.ventas.map(v => v.vend),
+        ...APP.metas.vendedores.map(m => m.vendedor)
+      ]));
+      llenarOpciones('fLinea', 'Todas las líneas', valoresUnicos(APP.ventas.map(v => v.lin)));
+      llenarOpciones('fEstado', 'Todos los estados', valoresUnicos(APP.ventas.map(v => v.est)));
+      actualizarSelectorCiudad();
+    }
+
+    function actualizarSelectorCiudad() {
+      const selCiudad = document.getElementById('fCiudad');
+      if (!APP.tieneCiudad) {
+        selCiudad.innerHTML = `<option value="ALL">Todas (Sin col. Ciudad)</option>`;
+        selCiudad.disabled = true;
+        selCiudad.classList.add('opacity-60', 'cursor-not-allowed');
+        return;
+      }
+      selCiudad.disabled = false;
+      selCiudad.classList.remove('opacity-60', 'cursor-not-allowed');
+      const est = document.getElementById('fEstado').value;
+      const ciudades = valoresUnicos(
+        APP.ventas.filter(v => est === 'ALL' || v.est === est).map(v => v.ciu)
+      );
+      const previo = selCiudad.value;
+      llenarOpciones('fCiudad', 'Todas las ciudades', ciudades);
+      if (ciudades.includes(previo)) selCiudad.value = previo;
+    }
+
+    function llenarOpciones(id, textoTodos, lista) {
+      const el = document.getElementById(id);
+      el.innerHTML = `<option value="ALL">${textoTodos}</option>` +
+        lista.map(x => `<option value="${escaparHTML(x)}">${escaparHTML(x)}</option>`).join('');
+    }
+
+    function escaparHTML(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function leerFiltrosActivos() {
+      return {
+        anio: document.getElementById('fAnio').value,
+        mes: document.getElementById('fMes').value,
+        vendedor: document.getElementById('fVendedor').value,
+        linea: document.getElementById('fLinea').value,
+        estado: document.getElementById('fEstado').value,
+        ciudad: document.getElementById('fCiudad').value,
+        metrica: document.getElementById('selMetrica').value
+      };
+    }
+
+    function cumpleDimensionesNoTemporales(v, f) {
+      if (f.vendedor !== 'ALL' && v.vend !== f.vendedor) return false;
+      if (f.linea !== 'ALL' && v.lin !== f.linea) return false;
+      if (f.estado !== 'ALL' && v.est !== f.estado) return false;
+      if (APP.tieneCiudad && f.ciudad !== 'ALL' && v.ciu !== f.ciudad) return false;
+      return true;
+    }
+
+    function calcularMetaFiltrada(f, mesEspecifico) {
+      const anioNum = f.anio === 'ALL' ? APP.anioMeta : Number(f.anio);
+      const filasMetas = f.vendedor === 'ALL'
+        ? APP.metas.vendedores
+        : APP.metas.vendedores.filter(x => x.vendedor === f.vendedor);
+
+      const mesFiltro = mesEspecifico != null ? mesEspecifico : (f.mes === 'ALL' ? null : Number(f.mes));
+
+      let metaBase = 0;
+      if (f.vendedor === 'ALL' && mesFiltro === null) {
+        metaBase = APP.metas.global;
+      } else {
+        filasMetas.forEach(item => {
+          if (mesFiltro === null) metaBase += item.total;
+          else metaBase += (item.meses[mesFiltro - 1] || 0);
+        });
+      }
+
+      if (f.linea !== 'ALL' || f.estado !== 'ALL' || (APP.tieneCiudad && f.ciudad !== 'ALL')) {
+        const universo = APP.ventas.filter(v =>
+          (f.anio === 'ALL' || v.y === anioNum) &&
+          (f.vendedor === 'ALL' || v.vend === f.vendedor)
+        );
+        const seg = universo.filter(v => cumpleDimensionesNoTemporales(v, f));
+        const sumUniv = universo.reduce((a, b) => a + b[f.metrica], 0);
+        const sumSeg = seg.reduce((a, b) => a + b[f.metrica], 0);
+        const factor = sumUniv > 0 ? (sumSeg / sumUniv) : 0;
+        metaBase = metaBase * factor;
+      }
+
+      return metaBase;
+    }
+
+    /* ---------------------- RENDERIZADO PRINCIPAL ------------------------ */
+    function renderizarTodo() {
+      const f = leerFiltrosActivos();
+      const mKey = f.metrica;
+
+      document.getElementById('badgeMetaGlobal').textContent = fmtUSD(APP.metas.global);
+
+      const fechasOrdenadas = APP.ventas.map(v => v.f).sort();
+      const ultimaFechaGlobal = fechasOrdenadas[fechasOrdenadas.length - 1] || '';
+      document.getElementById('subtituloCorte').textContent =
+        `Última venta registrada en base: ${ultimaFechaGlobal || 'N/D'} · ${APP.ventas.length.toLocaleString()} líneas facturadas`;
+
+      const actuales = APP.ventas.filter(v => {
+        if (f.anio !== 'ALL' && v.y !== Number(f.anio)) return false;
+        if (f.mes !== 'ALL' && v.m !== Number(f.mes)) return false;
+        return cumpleDimensionesNoTemporales(v, f);
+      });
+
+      let previos = [];
+      if (f.anio !== 'ALL') {
+        const anioAct = Number(f.anio);
+        const anioPrev = anioAct - 1;
+        let maxMesAct = 12, maxDiaAct = 31;
+        const ventasAnioAct = APP.ventas.filter(v => v.y === anioAct);
+        if (ventasAnioAct.length > 0 && f.mes === 'ALL') {
+          const maxF = ventasAnioAct.map(v => v.f).sort().pop();
+          const partes = maxF.split('-').map(Number);
+          maxMesAct = partes[1];
+          maxDiaAct = partes[2];
+        }
+        previos = APP.ventas.filter(v => {
+          if (v.y !== anioPrev) return false;
+          if (f.mes !== 'ALL' && v.m !== Number(f.mes)) return false;
+          if (f.mes === 'ALL' && (v.m > maxMesAct || (v.m === maxMesAct && v.d > maxDiaAct))) return false;
+          return cumpleDimensionesNoTemporales(v, f);
+        });
+      }
+
+      actualizarKPIs(actuales, previos, f, mKey);
+      dibujarGraficoAnual(f, mKey);
+      dibujarGraficoEvolucionMeta(f, mKey);
+      dibujarGraficoVendedores(actuales, f, mKey);
+      dibujarGraficoEstados(actuales, mKey);
+      dibujarGraficoLineas(actuales, mKey);
+      dibujarMapaRegionesVenezuela(actuales, mKey, f);
+      dibujarGraficoUnidadesEstado(actuales, mKey);
+      dibujarTablaVendedores(actuales, f, mKey);
+    }
+
+    function actualizarKPIs(actuales, previos, f, mKey) {
+      const ventaTotal = actuales.reduce((a, v) => a + v[mKey], 0);
+      const ventaPrevia = previos.reduce((a, v) => a + v[mKey], 0);
+      const metaPeriodo = calcularMetaFiltrada(f, null);
+      const cumplimiento = metaPeriodo > 0 ? (ventaTotal / metaPeriodo) * 100 : 0;
+
+      document.getElementById('kpi1Valor').textContent = fmtUSD(ventaTotal);
+      document.getElementById('kpi1Meta').textContent = fmtUSD(metaPeriodo);
+      document.getElementById('kpi1Pct').textContent = fmtPct(cumplimiento);
+      const barra = document.getElementById('kpi1Barra');
+      barra.style.width = Math.min(100, Math.max(0, cumplimiento)).toFixed(1) + '%';
+      barra.className = 'h-full rounded-full transition-all duration-500 ' +
+        (cumplimiento >= 95 ? 'bg-emerald-500' : cumplimiento >= 75 ? 'bg-blue-600' : 'bg-amber-500');
+
+      pintarBadgeYoY('kpi1YoY', ventaTotal, ventaPrevia, f.anio !== 'ALL');
+
+      let proyeccion = ventaTotal;
+      let textoRitmo = 'Periodo histórico cerrado';
+      const anioSeleccionado = f.anio === 'ALL' ? APP.anioMeta : Number(f.anio);
+      const ventasDelAnio = APP.ventas.filter(v => v.y === anioSeleccionado);
+
+      if (f.anio !== 'ALL' && ventasDelAnio.length > 0) {
+        const maxISO = ventasDelAnio.map(v => v.f).sort().pop();
+        const fechaMax = new Date(maxISO + 'T12:00:00');
+        const esBisiesto = (anioSeleccionado % 4 === 0 && anioSeleccionado % 100 !== 0) || (anioSeleccionado % 400 === 0);
+        const diasAnio = esBisiesto ? 366 : 365;
+
+        if (f.mes === 'ALL') {
+          const inicioAnio = new Date(anioSeleccionado, 0, 1, 12, 0, 0);
+          const diaDelAnio = Math.max(1, Math.round((fechaMax - inicioAnio) / 86400000) + 1);
+          if (diaDelAnio < diasAnio - 2) {
+            proyeccion = (ventaTotal / diaDelAnio) * diasAnio;
+            textoRitmo = `Ritmo de ${fmtUSD(ventaTotal / diaDelAnio)}/día (${diaDelAnio}/${diasAnio} días)`;
+          }
+        } else {
+          const mesSel = Number(f.mes);
+          const diasMes = new Date(anioSeleccionado, mesSel, 0).getDate();
+          if (fechaMax.getMonth() + 1 === mesSel && fechaMax.getDate() < diasMes) {
+            const dTrans = Math.max(1, fechaMax.getDate());
+            proyeccion = (ventaTotal / dTrans) * diasMes;
+            textoRitmo = `Proyección mes en curso (${dTrans}/${diasMes} días)`;
+          }
+        }
+      }
+      document.getElementById('kpi2Valor').textContent = fmtUSD(proyeccion);
+      document.getElementById('kpi2Detalle').textContent = textoRitmo;
+      const pctProy = metaPeriodo > 0 ? (proyeccion / metaPeriodo) * 100 : 0;
+      const diffProy = proyeccion - metaPeriodo;
+      const elBrecha = document.getElementById('kpi2Brecha');
+      elBrecha.textContent = metaPeriodo > 0
+        ? `${fmtPct(pctProy)} de la meta (${diffProy >= 0 ? '+' : '-'}${fmtUSD(Math.abs(diffProy))})`
+        : 'Sin meta asignada para este filtro';
+      elBrecha.className = 'mt-2 text-xs font-semibold ' + (diffProy >= 0 ? 'text-emerald-700' : 'text-amber-700');
+
+      const pedidosActuales = new Set(actuales.map(v => v.ord)).size;
+      const pedidosPrevios = new Set(previos.map(v => v.ord)).size;
+      const aovActual = pedidosActuales > 0 ? ventaTotal / pedidosActuales : 0;
+      const aovPrevio = pedidosPrevios > 0 ? ventaPrevia / pedidosPrevios : 0;
+
+      document.getElementById('kpi3Valor').textContent = fmtUSD(aovActual);
+      pintarBadgeYoY('kpi3YoY', aovActual, aovPrevio, f.anio !== 'ALL');
+      document.getElementById('kpi3Sub').textContent =
+        f.anio !== 'ALL' && aovPrevio > 0 ? `Año previo: ${fmtUSD(aovPrevio)} por pedido` : 'Calculado sobre órdenes únicas';
+
+      const equipos = actuales.reduce((a, v) => a + v.dev, 0);
+      const unidadesTotales = actuales.reduce((a, v) => a + v.utot, 0);
+      document.getElementById('kpi4Pedidos').textContent = pedidosActuales.toLocaleString();
+      document.getElementById('kpi4Equipos').textContent = equipos.toLocaleString();
+      document.getElementById('kpi4Unidades').textContent = unidadesTotales.toLocaleString();
+
+      const totalVendidoColR = actuales.reduce((a, v) => a + v.vb, 0);
+
+      const filasContado   = actuales.filter(v => esVentaContado_(v.mod));
+      const filasMenor12m  = actuales.filter(v => esCreditoMenor12m_(v.mod));
+      const filasCredito   = actuales.filter(v => esVentaCredito_(v.mod));
+
+      const ventasContadoColR  = filasContado.reduce((a, v) => a + v.vb, 0);
+      const ventasMenor12mColR = filasMenor12m.reduce((a, v) => a + v.vb, 0);
+      const ventasCreditoColR  = filasCredito.reduce((a, v) => a + v.vb, 0);
+
+      const pctPartContado  = totalVendidoColR > 0 ? (ventasContadoColR / totalVendidoColR) * 100 : 0;
+      const pctPartMenor12m = totalVendidoColR > 0 ? (ventasMenor12mColR / totalVendidoColR) * 100 : 0;
+      const pctPartCredito  = totalVendidoColR > 0 ? (ventasCreditoColR / totalVendidoColR) * 100 : 0;
+
+      const totalViva = filasCredito.reduce((a, v) => a + (Number(v.viva) || 0), 0);
+      document.getElementById('kpi5Valor').textContent = fmtUSD(totalViva);
+      document.getElementById('kpi5Sub').textContent =
+        `${fmtPct(pctPartCredito)} Créd · ${fmtPct(pctPartMenor12m)} <12m · ${fmtPct(pctPartContado)} Cash`;
+
+      document.getElementById('kpi6Valor').textContent = fmtUSD(ventasContadoColR);
+      document.getElementById('kpi6PctPart').textContent = `${fmtPct(pctPartContado)} del total`;
+      document.getElementById('kpi6Sub').textContent = `${filasContado.length.toLocaleString()} oper. CASH`;
+
+      document.getElementById('kpi6bValor').textContent = fmtUSD(ventasMenor12mColR);
+      document.getElementById('kpi6bPctPart').textContent = `${fmtPct(pctPartMenor12m)} del total`;
+      document.getElementById('kpi6bSub').textContent = `${filasMenor12m.length.toLocaleString()} oper. CREDIT BNH`;
+
+      const creditosConPlazo = filasCredito.filter(v => v.plz > 0);
+      const plazoPromCredito = creditosConPlazo.length > 0
+        ? creditosConPlazo.reduce((a, v) => a + v.plz, 0) / creditosConPlazo.length
+        : 0;
+      document.getElementById('kpi7Valor').textContent = fmtUSD(ventasCreditoColR);
+      document.getElementById('kpi7PctPart').textContent = `${fmtPct(pctPartCredito)} del total`;
+      document.getElementById('kpi7Sub').textContent =
+        `${filasCredito.length.toLocaleString()} oper. · Plazo: ${plazoPromCredito.toFixed(1)} m`;
+
+      const totalCom = actuales.reduce((a, v) => a + v.com, 0);
+      const tasaCom = totalVendidoColR > 0 ? (totalCom / totalVendidoColR) * 100 : 0;
+      const ventaNomina = actuales.filter(v => v.tv !== 'Freelance').reduce((a, v) => a + v[mKey], 0);
+      const pctNomina = ventaTotal > 0 ? (ventaNomina / ventaTotal) * 100 : 0;
+      document.getElementById('kpi8Valor').textContent = fmtUSD(totalCom);
+      document.getElementById('kpi8Tasa').textContent = `${fmtPct(tasaCom)} s/Base`;
+      document.getElementById('kpi8Sub').textContent = `${fmtPct(pctNomina)} Nómina · ${fmtPct(100 - pctNomina)} Freelance`;
+    }
+
+    function pintarBadgeYoY(idElemento, actual, previo, mostrar) {
+      const el = document.getElementById(idElemento);
+      if (!mostrar || previo <= 0) {
+        el.textContent = 'Sin base YoY';
+        el.className = 'rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500';
+        return;
+      }
+      const varPct = ((actual - previo) / previo) * 100;
+      const pos = varPct >= 0;
+      el.textContent = `${pos ? '+' : ''}${varPct.toFixed(1)}% YoY`;
+      el.className = 'rounded-full px-2 py-0.5 text-[11px] font-bold ' +
+        (pos ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700');
+    }
+
+    /* ----------------------- GRÁFICOS INTERACTIVOS ----------------------- */
+    function montarChart(clave, idCanvas, config) {
+      if (APP.charts[clave]) APP.charts[clave].destroy();
+      const ctx = document.getElementById(idCanvas).getContext('2d');
+      APP.charts[clave] = new Chart(ctx, config);
+    }
+
+    function dibujarGraficoAnual(f, mKey) {
+      const anios = Array.from(new Set(APP.ventas.map(v => v.y))).sort((a, b) => a - b);
+      const paleta = { 2024: '#94a3b8', 2025: '#38bdf8', 2026: '#1d4ed8' };
+
+      const datasets = anios.map((anio, idx) => {
+        const serie = new Array(12).fill(0);
+        APP.ventas.forEach(v => {
+          if (v.y !== anio) return;
+          if (f.mes !== 'ALL' && v.m !== Number(f.mes)) return;
+          if (!cumpleDimensionesNoTemporales(v, f)) return;
+          serie[v.m - 1] += v[mKey];
+        });
+        return {
+          label: String(anio),
+          data: serie.map(x => Math.round(x)),
+          backgroundColor: paleta[anio] || COLORES_LINEAS[idx % COLORES_LINEAS.length],
+          borderRadius: 5
+        };
+      });
+
+      montarChart('anual', 'chartAnual', {
+        type: 'bar',
+        data: { labels: MESES, datasets },
+        options: opcionesBaseCartesianas()
+      });
+    }
+
+    function dibujarGraficoEvolucionMeta(f, mKey) {
+      const anioObj = f.anio === 'ALL' ? APP.anioMeta : Number(f.anio);
+      document.getElementById('tituloEvolucion').textContent =
+        `Evolución Mensual ${anioObj} vs. Curva de Meta 2026`;
+
+      const serieContado  = new Array(12).fill(0);
+      const serieMenor12m = new Array(12).fill(0);
+      const serieCredito  = new Array(12).fill(0);
+
+      APP.ventas.forEach(v => {
+        if (v.y !== anioObj) return;
+        if (!cumpleDimensionesNoTemporales(v, f)) return;
+        const idx = v.m - 1;
+        if (esVentaContado_(v.mod)) {
+          serieContado[idx] += v.vb;
+        } else if (esCreditoMenor12m_(v.mod)) {
+          serieMenor12m[idx] += v.vb;
+        } else if (esVentaCredito_(v.mod)) {
+          serieCredito[idx] += v.vb;
+        }
+      });
+
+      const totalesMes = MESES.map((_, i) => serieContado[i] + serieMenor12m[i] + serieCredito[i]);
+      const pctContadoMes  = MESES.map((_, i) => totalesMes[i] > 0 ? (serieContado[i] / totalesMes[i]) * 100 : 0);
+      const pctMenor12mMes = MESES.map((_, i) => totalesMes[i] > 0 ? (serieMenor12m[i] / totalesMes[i]) * 100 : 0);
+      const pctCreditoMes  = MESES.map((_, i) => totalesMes[i] > 0 ? (serieCredito[i] / totalesMes[i]) * 100 : 0);
+      const metasMes = MESES.map((_, idx) => Math.round(calcularMetaFiltrada(f, idx + 1)));
+
+      const pluginPctContadoMes = {
+        id: 'pluginPctContadoMes',
+        afterDatasetsDraw(chart) {
+          const idxDsContado  = chart.data.datasets.findIndex(d => d._claveInterna === 'contado');
+          const idxDsMenor12m = chart.data.datasets.findIndex(d => d._claveInterna === 'menor12m');
+          const idxDsCredito  = chart.data.datasets.findIndex(d => d._claveInterna === 'credito');
+          if (idxDsContado < 0) return;
+
+          const metaContado  = chart.getDatasetMeta(idxDsContado);
+          const metaMenor12m = idxDsMenor12m >= 0 ? chart.getDatasetMeta(idxDsMenor12m) : null;
+          const metaCredito  = idxDsCredito >= 0 ? chart.getDatasetMeta(idxDsCredito) : null;
+          const { ctx } = chart;
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          for (let i = 0; i < 12; i++) {
+            const total = totalesMes[i];
+            if (total <= 0) continue;
+
+            const pctTxt = Math.round(pctContadoMes[i]) + '%';
+            const barCont = metaContado.data[i];
+            const barM12  = metaMenor12m ? metaMenor12m.data[i] : null;
+            const barCred = metaCredito ? metaCredito.data[i] : null;
+            if (!barCont) continue;
+
+            const altoSegContado = Math.abs(barCont.base - barCont.y);
+
+            if (altoSegContado >= 18) {
+              const centroY = (barCont.y + barCont.base) / 2;
+              ctx.font = '800 10px Inter, sans-serif';
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(pctTxt, barCont.x, centroY);
+            } else {
+              const ys = [barCont.y];
+              if (barM12) ys.push(barM12.y);
+              if (barCred) ys.push(barCred.y);
+              const topeY = Math.min(...ys);
+
+              ctx.font = '800 9.5px Inter, sans-serif';
+              const wCaja = ctx.measureText(pctTxt).width + 8;
+              const yCaja = Math.max(10, topeY - 11);
+              ctx.fillStyle = '#ecfdf5';
+              ctx.strokeStyle = '#10b981';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.roundRect(barCont.x - wCaja / 2, yCaja - 7, wCaja, 14, 4);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#047857';
+              ctx.fillText(pctTxt, barCont.x, yCaja);
+            }
+          }
+          ctx.restore();
+        }
+      };
+
+      montarChart('meta', 'chartMeta', {
+        type: 'bar',
+        plugins: [pluginPctContadoMes],
+        data: {
+          labels: MESES,
+          datasets: [
+            {
+              type: 'line',
+              label: 'Meta Asignada',
+              data: metasMes,
+              borderColor: '#f59e0b',
+              backgroundColor: 'rgba(245, 158, 11, 0.12)',
+              borderWidth: 2.5,
+              borderDash: [5, 4],
+              pointRadius: 3.5,
+              tension: 0.25,
+              order: 0
+            },
+            {
+              type: 'bar',
+              _claveInterna: 'contado',
+              label: 'Ventas de contado',
+              data: serieContado.map(x => Math.round(x)),
+              backgroundColor: '#10b981',
+              stack: 'ventasMes',
+              borderRadius: 0,
+              order: 2
+            },
+            {
+              type: 'bar',
+              _claveInterna: 'menor12m',
+              label: 'Créditos < 12 meses',
+              data: serieMenor12m.map(x => Math.round(x)),
+              backgroundColor: '#0ea5e9',
+              stack: 'ventasMes',
+              borderRadius: 0,
+              order: 2
+            },
+            {
+              type: 'bar',
+              _claveInterna: 'credito',
+              label: 'Ventas a crédito',
+              data: serieCredito.map(x => Math.round(x)),
+              backgroundColor: '#2563eb',
+              stack: 'ventasMes',
+              borderRadius: { topLeft: 6, topRight: 6 },
+              order: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 14 } },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 10, font: { size: 10.5 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const idx = ctx.dataIndex;
+                  if (ctx.dataset._claveInterna === 'contado') {
+                    return `${ctx.dataset.label}: ${fmtUSD(ctx.raw)} (${pctContadoMes[idx].toFixed(1)}%)`;
+                  }
+                  if (ctx.dataset._claveInterna === 'menor12m') {
+                    return `${ctx.dataset.label}: ${fmtUSD(ctx.raw)} (${pctMenor12mMes[idx].toFixed(1)}%)`;
+                  }
+                  if (ctx.dataset._claveInterna === 'credito') {
+                    return `${ctx.dataset.label}: ${fmtUSD(ctx.raw)} (${pctCreditoMes[idx].toFixed(1)}%)`;
+                  }
+                  return `${ctx.dataset.label}: ${fmtUSD(ctx.raw)}`;
+                },
+                afterBody: (items) => {
+                  if (!items || !items.length) return '';
+                  const i = items[0].dataIndex;
+                  const tot = Math.round(totalesMes[i]);
+                  const meta = metasMes[i];
+                  const logro = meta > 0 ? ((tot / meta) * 100).toFixed(1) + '%' : 'S/M';
+                  return `Total Mes: ${fmtUSD(tot)} · Cumplimiento: ${logro}`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              stacked: true,
+              ticks: { callback: v => fmtCompacto(v), font: { size: 10 } },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              stacked: true,
+              ticks: { font: { size: 11 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function dibujarGraficoVendedores(actuales, f, mKey) {
+      const acum = {};
+      actuales.forEach(v => { acum[v.vend] = (acum[v.vend] || 0) + v[mKey]; });
+
+      APP.metas.vendedores.forEach(m => {
+        if (f.vendedor === 'ALL' || f.vendedor === m.vendedor) {
+          if (acum[m.vendedor] == null) acum[m.vendedor] = 0;
+        }
+      });
+
+      const top = Object.keys(acum)
+        .map(nombre => {
+          const fVend = { ...f, vendedor: nombre };
+          const metaV = calcularMetaFiltrada(fVend, null);
+          return { nombre, real: acum[nombre], meta: metaV };
+        })
+        .filter(x => x.real > 0 || x.meta > 0)
+        .sort((a, b) => b.real - a.real)
+        .slice(0, 10);
+
+      montarChart('vendedores', 'chartVendedores', {
+        type: 'bar',
+        data: {
+          labels: top.map(x => x.nombre),
+          datasets: [
+            {
+              label: 'Venta Real',
+              data: top.map(x => Math.round(x.real)),
+              backgroundColor: '#2563eb',
+              borderRadius: 4
+            },
+            {
+              label: 'Meta Asignada',
+              data: top.map(x => Math.round(x.meta)),
+              backgroundColor: '#cbd5e1',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0].dataIndex;
+                  const item = top[idx];
+                  const pct = item.meta > 0 ? ((item.real / item.meta) * 100).toFixed(1) + '%' : 'S/M';
+                  return `Cumplimiento: ${pct}`;
+                },
+                label: (ctx) => `${ctx.dataset.label}: ${fmtUSD(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { callback: v => fmtCompacto(v), font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+            y: { ticks: { font: { size: 11 } }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function dibujarGraficoEstados(actuales, mKey) {
+      const porEst = {};
+      actuales.forEach(v => { porEst[v.est] = (porEst[v.est] || 0) + v[mKey]; });
+      const total = actuales.reduce((a, v) => a + v[mKey], 0) || 1;
+
+      const topEst = Object.entries(porEst)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10);
+
+      montarChart('estados', 'chartEstados', {
+        type: 'bar',
+        data: {
+          labels: topEst.map(x => x[0]),
+          datasets: [{
+            label: 'Ventas por Estado',
+            data: topEst.map(x => Math.round(x[1])),
+            backgroundColor: '#0f172a',
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${fmtUSD(ctx.raw)} (${((ctx.raw / total) * 100).toFixed(1)}% del total)`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { callback: v => fmtCompacto(v), font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+            y: { ticks: { font: { size: 11 } }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function dibujarGraficoLineas(actuales, mKey) {
+      const porLin = {};
+      actuales.forEach(v => { porLin[v.lin] = (porLin[v.lin] || 0) + v[mKey]; });
+      const total = actuales.reduce((a, v) => a + v[mKey], 0) || 1;
+      const pares = Object.entries(porLin).sort((a, b) => b[1] - a[1]);
+
+      const UMBRAL_MIN_PCT_DONA = 4.0;
+      const porcentajes = pares.map(x => ((x[1] / total) * 100));
+
+      const pluginEtiquetasDona = {
+        id: 'pluginEtiquetasDona',
+        afterDatasetsDraw(chart) {
+          const meta = chart.getDatasetMeta(0);
+          if (!meta || !meta.data) return;
+          const { ctx } = chart;
+          ctx.save();
+          ctx.font = '800 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          meta.data.forEach((arco, idx) => {
+            if (!chart.getDataVisibility(idx)) return;
+            const pct = porcentajes[idx] || 0;
+            if (pct < UMBRAL_MIN_PCT_DONA) return;
+
+            const pos = arco.tooltipPosition();
+            const txt = pct.toFixed(1) + '%';
+
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+            ctx.strokeText(txt, pos.x, pos.y);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(txt, pos.x, pos.y);
+          });
+          ctx.restore();
+        }
+      };
+
+      montarChart('lineas', 'chartLineas', {
+        type: 'doughnut',
+        plugins: [pluginEtiquetasDona],
+        data: {
+          labels: pares.map((x, i) => `${x[0]} (${porcentajes[i].toFixed(1)}%)`),
+          datasets: [{
+            data: pares.map(x => Math.round(x[1])),
+            backgroundColor: COLORES_LINEAS,
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '58%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { size: 10.5, weight: '600' } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const nombreLimpio = pares[ctx.dataIndex] ? pares[ctx.dataIndex][0] : ctx.label;
+                  return `${nombreLimpio}: ${fmtUSD(ctx.raw)} (${porcentajes[ctx.dataIndex].toFixed(1)}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function opcionesBaseCartesianas() {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
+          tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtUSD(ctx.raw)}` } }
+        },
+        scales: {
+          y: { ticks: { callback: v => fmtCompacto(v), font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+          x: { ticks: { font: { size: 11 } }, grid: { display: false } }
+        }
+      };
+    }
+
+    /* ---------------- TABLA EJECUTIVA POR VENDEDOR ----------------------- */
+    function dibujarTablaVendedores(actuales, f, mKey) {
+      const mapa = {};
+      actuales.forEach(v => {
+        if (!mapa[v.vend]) {
+          mapa[v.vend] = { vend: v.vend, tv: v.tv, real: 0, viva: 0, ordenes: new Set() };
+        }
+        mapa[v.vend].real += v[mKey];
+        mapa[v.vend].viva += v.viva;
+        mapa[v.vend].ordenes.add(v.ord);
+      });
+
+      APP.metas.vendedores.forEach(m => {
+        if (f.vendedor !== 'ALL' && f.vendedor !== m.vendedor) return;
+        if (!mapa[m.vendedor]) {
+          mapa[m.vendedor] = { vend: m.vendedor, tv: 'Nómina', real: 0, viva: 0, ordenes: new Set() };
+        }
+      });
+
+      const filas = Object.values(mapa)
+        .map(item => {
+          const meta = calcularMetaFiltrada({ ...f, vendedor: item.vend }, null);
+          const pedidos = item.ordenes.size;
+          const aov = pedidos > 0 ? item.real / pedidos : 0;
+          const logro = meta > 0 ? (item.real / meta) * 100 : null;
+          return { ...item, meta, pedidos, aov, logro };
+        })
+        .filter(x => x.real > 0 || x.meta > 0)
+        .sort((a, b) => b.real - a.real);
+
+      const tbody = document.getElementById('tablaVendedoresBody');
+      tbody.innerHTML = filas.map(x => {
+        const badgeLogro = x.logro === null
+          ? `<span class="text-slate-400">Sin meta</span>`
+          : `<span class="rounded-full px-2 py-0.5 font-bold ${
+              x.logro >= 100 ? 'bg-emerald-50 text-emerald-700' :
+              x.logro >= 75  ? 'bg-blue-50 text-blue-700' :
+              x.logro >= 65  ? 'bg-amber-50 text-amber-700' :
+                 'bg-rose-50 text-rose-700'
+            }">${x.logro.toFixed(1)}%</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="px-3 py-2.5 font-semibold text-slate-900">${escaparHTML(x.vend)}</td>
+            <td class="px-3 py-2.5 text-slate-500">${escaparHTML(x.tv)}</td>
+            <td class="px-3 py-2.5 text-right font-bold text-slate-900">${fmtUSD(x.real)}</td>
+            <td class="px-3 py-2.5 text-right text-slate-600">${fmtUSD(x.meta)}</td>
+            <td class="px-3 py-2.5 text-right">${badgeLogro}</td>
+            <td class="px-3 py-2.5 text-right text-slate-700">${x.pedidos}</td>
+            <td class="px-3 py-2.5 text-right text-slate-700">${fmtUSD(x.aov)}</td>
+            <td class="px-3 py-2.5 text-right text-emerald-700 font-medium">${fmtUSD(x.viva)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    /* ===================================================================== */
+    /* MÓDULO TERRITORIAL: MAPA POR REGIÓN & UNIDADES POR ESTADO             */
+    /* ===================================================================== */
+    const DEFINICION_REGIONES_VE = [
+      {
+        id: 'Centro',
+        nombre: 'Centro',
+        color: '#2563eb',
+        estados: ['Aragua', 'Distrito Capital', 'Guárico', 'Carabobo', 'Miranda', 'Vargas']
+      },
+      {
+        id: 'Centro Occidente',
+        nombre: 'Centro Occidente',
+        color: '#0ea5e9',
+        estados: ['Cojedes', 'Falcón', 'Trujillo', 'Lara', 'Portuguesa', 'Yaracuy']
+      },
+      {
+        id: 'Zulia',
+        nombre: 'Zulia',
+        color: '#10b981',
+        estados: ['Zulia']
+      },
+      {
+        id: 'Oriente Sur',
+        nombre: 'Oriente Sur',
+        color: '#8b5cf6',
+        estados: ['Bolívar', 'Delta Amacuro', 'Monagas', 'Amazonas']
+      },
+      {
+        id: 'Oriente Norte',
+        nombre: 'Oriente Norte',
+        color: '#f59e0b',
+        estados: ['Anzoátegui', 'Nueva Esparta', 'Sucre']
+      },
+      {
+        id: 'Banned Zone',
+        nombre: 'Banned Zone',
+        color: '#f43f5e',
+        estados: ['Apure', 'Barinas', 'Mérida', 'Táchira']
+      }
+    ];
+
+    const LISTA_24_ESTADOS_VE = DEFINICION_REGIONES_VE.reduce((acc, r) => acc.concat(r.estados), []);
+    const MAPA_ESTADO_REGION_VE = {};
+    DEFINICION_REGIONES_VE.forEach(reg => {
+      reg.estados.forEach(est => { MAPA_ESTADO_REGION_VE[est] = reg; });
+    });
+
+    function normalizarEstadoVE(valor) {
+      if (!valor) return null;
+      const limpio = String(valor)
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/^(estado|edo\.?)\s+/i, '')
+        .replace(/\s+/g, ' ');
+
+      if (
+        limpio.includes('dependencia') ||
+        limpio.includes('federal dependencies') ||
+        limpio.includes('territorio insular')
+      ) {
+        return 'EXCLUIR_DF';
+      }
+
+      const alias = {
+        'amazonas': 'Amazonas',
+        'anzoategui': 'Anzoátegui',
+        'apure': 'Apure',
+        'aragua': 'Aragua',
+        'barinas': 'Barinas',
+        'bolivar': 'Bolívar',
+        'carabobo': 'Carabobo',
+        'cojedes': 'Cojedes',
+        'delta amacuro': 'Delta Amacuro',
+        'delta': 'Delta Amacuro',
+        'distrito capital': 'Distrito Capital',
+        'dtto capital': 'Distrito Capital',
+        'dtto. capital': 'Distrito Capital',
+        'distrito federal': 'Distrito Capital',
+        'caracas': 'Distrito Capital',
+        'dc': 'Distrito Capital',
+        'd.c.': 'Distrito Capital',
+        'd.c': 'Distrito Capital',
+        'falcon': 'Falcón',
+        'guarico': 'Guárico',
+        'lara': 'Lara',
+        'merida': 'Mérida',
+        'miranda': 'Miranda',
+        'monagas': 'Monagas',
+        'nueva esparta': 'Nueva Esparta',
+        'margarita': 'Nueva Esparta',
+        'portuguesa': 'Portuguesa',
+        'sucre': 'Sucre',
+        'tachira': 'Táchira',
+        'trujillo': 'Trujillo',
+        'vargas': 'Vargas',
+        'la guaira': 'Vargas',
+        'yaracuy': 'Yaracuy',
+        'zulia': 'Zulia'
+      };
+      return alias[limpio] || null;
+    }
+
+    function obtenerMetaRegionPeriodo(regionId, f) {
+      const encontrada = (APP.metasRegiones || []).find(
+        x => x.region.toLowerCase() === regionId.toLowerCase()
+      );
+      const anual = encontrada ? (Number(encontrada.anual) || 0) : 0;
+      let metaPeriodo = f.mes === 'ALL' ? anual : (anual / 12);
+
+      if (f.estado !== 'ALL') {
+        const estFiltro = normalizarEstadoVE(f.estado);
+        const regDelEstado = estFiltro && MAPA_ESTADO_REGION_VE[estFiltro];
+        if (regDelEstado && regDelEstado.id !== regionId) return 0;
+      }
+
+      return metaPeriodo;
+    }
+
+    function precargarGeoJSONVenezuela() {
+      if (APP.geoVenezuela || APP.cargandoGeoVE) return;
+      APP.cargandoGeoVE = true;
+
+      const urls = [
+        'https://cdn.jsdelivr.net/gh/highcharts/map-collection-dist@master/countries/ve/ve-all.geo.json',
+        'https://code.highcharts.com/mapdata/countries/ve/ve-all.geo.json'
+      ];
+
+      const intentar = (idx) => {
+        if (idx >= urls.length) {
+          APP.cargandoGeoVE = false;
+          return;
+        }
+        fetch(urls[idx])
+          .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(geo => {
+            APP.geoVenezuela = geo;
+            APP.cargandoGeoVE = false;
+            if (APP.ventas && APP.ventas.length > 0) {
+              const f = leerFiltrosActivos();
+              const actuales = APP.ventas.filter(v => {
+                if (f.anio !== 'ALL' && v.y !== Number(f.anio)) return false;
+                if (f.mes !== 'ALL' && v.m !== Number(f.mes)) return false;
+                return cumpleDimensionesNoTemporales(v, f);
+              });
+              dibujarMapaRegionesVenezuela(actuales, f.metrica, f);
+            }
+          })
+          .catch(() => intentar(idx + 1));
+      };
+      intentar(0);
+    }
+
+    function dibujarMapaRegionesVenezuela(actuales, mKey, fActivo) {
+      const f = fActivo || leerFiltrosActivos();
+      const statsEstado = {};
+      LISTA_24_ESTADOS_VE.forEach(est => {
+        statsEstado[est] = { monto: 0, qty: 0 };
+      });
+
+      actuales.forEach(v => {
+        const estCanon = normalizarEstadoVE(v.est);
+        if (!estCanon || estCanon === 'EXCLUIR_DF' || !statsEstado[estCanon]) return;
+        statsEstado[estCanon].monto += v[mKey];
+        statsEstado[estCanon].qty += v.dev;
+      });
+
+      const resumenRegiones = DEFINICION_REGIONES_VE.map(reg => {
+        let monto = 0, qty = 0;
+        reg.estados.forEach(e => {
+          monto += statsEstado[e].monto;
+          qty += statsEstado[e].qty;
+        });
+        const meta = obtenerMetaRegionPeriodo(reg.id, f);
+        const logro = meta > 0 ? (monto / meta) * 100 : null;
+        return { ...reg, monto, meta, logro, qty };
+      });
+
+      const totalMonto = resumenRegiones.reduce((a, r) => a + r.monto, 0);
+      const totalMeta = resumenRegiones.reduce((a, r) => a + r.meta, 0);
+      const totalQty = resumenRegiones.reduce((a, r) => a + r.qty, 0);
+      const logroTotal = totalMeta > 0 ? (totalMonto / totalMeta) * 100 : null;
+
+      resumenRegiones.forEach(r => {
+        r.pct = totalMonto > 0 ? (r.monto / totalMonto) * 100 : 0;
+      });
+
+      const subEl = document.getElementById('subtituloMetaMapaVE');
+      if (f.mes === 'ALL') {
+        subEl.textContent = 'Comparando Ventas vs. Meta Anual de cada región (al filtrar un mes se divide ÷ 12 automáticamente)';
+      } else {
+        const nombreMes = MESES[Number(f.mes) - 1] || '';
+        subEl.textContent = `Mes filtrado (${nombreMes}): comparando Ventas del mes vs. Meta Mensual por región (Meta Anual ÷ 12)`;
+      }
+
+      document.getElementById('badgeTotalMapaVE').textContent =
+        totalMeta > 0
+          ? `Venta: ${fmtUSD(totalMonto)} / Meta: ${fmtUSD(totalMeta)} (${fmtPct(logroTotal)})`
+          : `Total Nacional: ${fmtUSD(totalMonto)} (100%) · ${totalQty.toLocaleString()} eq.`;
+
+      const ordenadas = resumenRegiones.slice().sort((a, b) => b.monto - a.monto);
+      const tbody = document.getElementById('tablaRegionesVEBody');
+
+      tbody.innerHTML = ordenadas.map(r => {
+        const badgeLogro = r.logro === null
+          ? `<span class="text-slate-400">Sin meta</span>`
+          : `<span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${
+              r.logro >= 100 ? 'bg-emerald-50 text-emerald-700' :
+              r.logro >= 75  ? 'bg-blue-50 text-blue-700' :
+              r.logro >= 65  ? 'bg-amber-50 text-amber-700' :
+                               'bg-rose-50 text-rose-700'
+            }">${r.logro.toFixed(1)}%</span>`;
+
+        const anchoBarraLogro = r.logro !== null ? Math.min(100, Math.max(0, r.logro)).toFixed(1) : '0';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5">
+              <div class="flex items-center gap-2">
+                <span class="h-3 w-3 shrink-0 rounded-full" style="background-color:${r.color}"></span>
+                <div>
+                  <div class="font-bold text-slate-900">${escaparHTML(r.nombre)}</div>
+                  <div class="text-[10px] text-slate-400 leading-tight">${r.estados.join(', ')}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-2 py-2.5 text-right font-bold text-slate-900">${fmtUSD(r.monto)}</td>
+            <td class="px-2 py-2.5 text-right font-medium text-slate-600">${fmtUSD(r.meta)}</td>
+            <td class="px-2 py-2.5 text-right">
+              ${badgeLogro}
+              <div class="mt-1 ml-auto h-1.5 w-14 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-full rounded-full" style="width:${anchoBarraLogro}%; background-color:${r.color}"></div>
+              </div>
+            </td>
+            <td class="px-2 py-2.5 text-right font-semibold text-slate-700">${fmtPct(r.pct)}</td>
+            <td class="px-2 py-2.5 text-right font-semibold text-slate-700">${r.qty.toLocaleString()}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('tablaRegionesVEFoot').innerHTML = `
+        <tr>
+          <td class="px-3 py-2.5">TOTAL VENEZUELA</td>
+          <td class="px-2 py-2.5 text-right">${fmtUSD(totalMonto)}</td>
+          <td class="px-2 py-2.5 text-right text-slate-300">${fmtUSD(totalMeta)}</td>
+          <td class="px-2 py-2.5 text-right text-emerald-300">${logroTotal !== null ? fmtPct(logroTotal) : 'S/M'}</td>
+          <td class="px-2 py-2.5 text-right">100.0%</td>
+          <td class="px-2 py-2.5 text-right">${totalQty.toLocaleString()}</td>
+        </tr>
+      `;
+
+      const contenedor = document.getElementById('contenedorMapaVE');
+      const mapaRegPorId = {};
+      resumenRegiones.forEach(r => { mapaRegPorId[r.id] = r; });
+
+      if (APP.geoVenezuela && Array.isArray(APP.geoVenezuela.features)) {
+        dibujarSVGGeoJSONVenezuela(contenedor, APP.geoVenezuela.features, statsEstado, mapaRegPorId);
+      } else {
+        dibujarSVGEsquematicoVenezuela(contenedor, mapaRegPorId);
+      }
+    }
+
+    function dibujarSVGGeoJSONVenezuela(contenedor, features, statsEstado, mapaRegPorId) {
+      const figuras = [];
+      features.forEach(feat => {
+        const props = feat.properties || {};
+        const nombreRaw = props.name || props['woe-name'] || '';
+        const estCanon = normalizarEstadoVE(nombreRaw);
+        if (!estCanon || estCanon === 'EXCLUIR_DF' || !MAPA_ESTADO_REGION_VE[estCanon]) return;
+        if (!feat.geometry || !feat.geometry.coordinates) return;
+
+        const anillos = [];
+        if (feat.geometry.type === 'Polygon') {
+          feat.geometry.coordinates.forEach(ring => anillos.push(ring));
+        } else if (feat.geometry.type === 'MultiPolygon') {
+          feat.geometry.coordinates.forEach(poly => poly.forEach(ring => anillos.push(ring)));
+        }
+        if (anillos.length) figuras.push({ estado: estCanon, anillos });
+      });
+
+      if (!figuras.length) {
+        dibujarSVGEsquematicoVenezuela(contenedor, mapaRegPorId);
+        return;
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const centroEstadoCrudo = {};
+
+      figuras.forEach(f => {
+        let sx = 0, sy = 0, n = 0;
+        f.anillos.forEach(ring => {
+          ring.forEach(pt => {
+            const x = pt[0], y = pt[1];
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            sx += x; sy += y; n++;
+          });
+        });
+        if (n > 0) centroEstadoCrudo[f.estado] = { x: sx / n, y: sy / n };
+      });
+
+      const invertirY = (centroEstadoCrudo['Falcón'] && centroEstadoCrudo['Amazonas'])
+        ? (centroEstadoCrudo['Falcón'].y > centroEstadoCrudo['Amazonas'].y)
+        : true;
+
+      const W = 920, H = 620;
+      const PAD_LEFT = 165, PAD_RIGHT = 135, PAD_TOP = 92, PAD_BOTTOM = 45;
+      const anchoUtil = W - PAD_LEFT - PAD_RIGHT;
+      const altoUtil = H - PAD_TOP - PAD_BOTTOM;
+
+      const spanX = (maxX - minX) || 1;
+      const spanY = (maxY - minY) || 1;
+      const escala = Math.min(anchoUtil / spanX, altoUtil / spanY);
+      const offX = PAD_LEFT + (anchoUtil - spanX * escala) / 2;
+      const offY = PAD_TOP + (altoUtil - spanY * escala) / 2;
+
+      const proyX = x => offX + (x - minX) * escala;
+      const proyY = y => invertirY ? (offY + (maxY - y) * escala) : (offY + (y - minY) * escala);
+
+      const acumReg = {};
+      const centroideEstadoSVG = {};
+
+      const pathsSVG = figuras.map(f => {
+        const regBase = MAPA_ESTADO_REGION_VE[f.estado];
+        const regInfo = mapaRegPorId[regBase.id];
+        let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity;
+
+        const d = f.anillos.map(ring => {
+          return ring.map((pt, idx) => {
+            const px = proyX(pt[0]);
+            const py = proyY(pt[1]);
+            if (px < bMinX) bMinX = px;
+            if (px > bMaxX) bMaxX = px;
+            if (py < bMinY) bMinY = py;
+            if (py > bMaxY) bMaxY = py;
+            return (idx === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + py.toFixed(1);
+          }).join(' ') + ' Z';
+        }).join(' ');
+
+        const areaCaja = Math.max(10, (bMaxX - bMinX) * (bMaxY - bMinY));
+        const cx = (bMinX + bMaxX) / 2;
+        const cy = (bMinY + bMaxY) / 2;
+        centroideEstadoSVG[f.estado] = { x: cx, y: cy };
+
+        if (!acumReg[regBase.id]) acumReg[regBase.id] = { wx: 0, wy: 0, w: 0 };
+        acumReg[regBase.id].wx += cx * areaCaja;
+        acumReg[regBase.id].wy += cy * areaCaja;
+        acumReg[regBase.id].w += areaCaja;
+
+        const stEst = statsEstado[f.estado] || { monto: 0, qty: 0 };
+        return `<path class="estado-mapa-path"
+          d="${d}"
+          fill="${regInfo.color}"
+          fill-opacity="${stEst.monto > 0 ? '0.88' : '0.38'}"
+          stroke="#ffffff"
+          stroke-width="1.3"
+          data-estado="${escaparHTML(f.estado)}"
+          data-region="${escaparHTML(regInfo.nombre)}"
+          data-monto-est="${Math.round(stEst.monto)}"
+          data-qty-est="${stEst.qty}"
+          data-monto-reg="${Math.round(regInfo.monto)}"
+          data-meta-reg="${Math.round(regInfo.meta)}"
+          data-logro-reg="${regInfo.logro !== null ? regInfo.logro.toFixed(1) : ''}"
+          data-pct-reg="${regInfo.pct.toFixed(1)}" />`;
+      }).join('');
+
+      const POSICION_TARJETAS_MAPA = {
+        'Centro Occidente': { tx: 270, ty: 38, estadoAncla: 'Lara' },
+        'Centro':           { tx: 505, ty: 38, estadoAncla: 'Guárico' },
+        'Oriente Norte':    { tx: 745, ty: 44, estadoAncla: 'Anzoátegui' },
+        'Zulia':            { tx: 102, ty: 205, estadoAncla: 'Zulia' },
+        'Banned Zone':      { tx: 175, ty: 470, estadoAncla: 'Barinas' },
+        'Oriente Sur':      { tx: 755, ty: 485, estadoAncla: 'Bolívar' }
+      };
+
+      const tarjetas = Object.keys(acumReg).map(regId => {
+        const c = acumReg[regId];
+        const info = mapaRegPorId[regId];
+        if (!c || !c.w || !info) return null;
+
+        const posCfg = POSICION_TARJETAS_MAPA[regId] || { tx: c.wx / c.w, ty: c.wy / c.w };
+        const anclaEst = posCfg.estadoAncla && centroideEstadoSVG[posCfg.estadoAncla];
+        const ax = anclaEst ? anclaEst.x : (c.wx / c.w);
+        const ay = anclaEst ? anclaEst.y : (c.wy / c.w);
+
+        const txtLinea1 = `${info.nombre} (${fmtPct(info.pct)})`;
+        const txtLinea2 = info.meta > 0
+          ? `${fmtCompacto(info.monto)} / ${fmtCompacto(info.meta)} (${info.logro.toFixed(0)}%)`
+          : `${fmtCompacto(info.monto)} · ${fmtPct(info.pct)}`;
+
+        const colorLogro = info.logro === null ? '#93c5fd'
+          : info.logro >= 100 ? '#6ee7b7'
+          : info.logro >= 75 ? '#93c5fd'
+          : '#fcd34d';
+
+        const ancho = Math.max(142, Math.max(txtLinea1.length, txtLinea2.length) * 6.5 + 22);
+        const alto = 44;
+
+        const tx = Math.min(W - ancho / 2 - 8, Math.max(ancho / 2 + 8, posCfg.tx));
+        const ty = Math.min(H - alto / 2 - 8, Math.max(alto / 2 + 8, posCfg.ty));
+
+        return { regId, info, ax, ay, tx, ty, ancho, alto, txtLinea1, txtLinea2, colorLogro };
+      }).filter(Boolean);
+
+      const MARGEN_MIN = 14;
+      for (let iter = 0; iter < 12; iter++) {
+        for (let i = 0; i < tarjetas.length; i++) {
+          for (let j = i + 1; j < tarjetas.length; j++) {
+            const A = tarjetas[i], B = tarjetas[j];
+            const solapaX = (A.ancho / 2 + B.ancho / 2 + MARGEN_MIN) - Math.abs(A.tx - B.tx);
+            const solapaY = (A.alto / 2 + B.alto / 2 + MARGEN_MIN) - Math.abs(A.ty - B.ty);
+            if (solapaX > 0 && solapaY > 0) {
+              if (solapaX < solapaY) {
+                const empuje = solapaX / 2;
+                if (A.tx <= B.tx) { A.tx -= empuje; B.tx += empuje; }
+                else { A.tx += empuje; B.tx -= empuje; }
+              } else {
+                const empuje = solapaY / 2;
+                if (A.ty <= B.ty) { A.ty -= empuje; B.ty += empuje; }
+                else { A.ty += empuje; B.ty -= empuje; }
+              }
+              A.tx = Math.min(W - A.ancho / 2 - 6, Math.max(A.ancho / 2 + 6, A.tx));
+              B.tx = Math.min(W - B.ancho / 2 - 6, Math.max(B.ancho / 2 + 6, B.tx));
+              A.ty = Math.min(H - A.alto / 2 - 6, Math.max(A.alto / 2 + 6, A.ty));
+              B.ty = Math.min(H - B.alto / 2 - 6, Math.max(B.alto / 2 + 6, B.ty));
+            }
+          }
+        }
+      }
+
+      const conectoresSVG = tarjetas.map(t => `
+        <g style="pointer-events:none;">
+          <line x1="${t.ax.toFixed(1)}" y1="${t.ay.toFixed(1)}"
+                x2="${t.tx.toFixed(1)}" y2="${t.ty.toFixed(1)}"
+                stroke="#0f172a" stroke-opacity="0.45" stroke-width="1.4" stroke-dasharray="3,3" />
+          <circle cx="${t.ax.toFixed(1)}" cy="${t.ay.toFixed(1)}" r="3.8"
+                  fill="#0f172a" stroke="#ffffff" stroke-width="1.5" />
+        </g>
+      `).join('');
+
+      const etiquetasSVG = tarjetas.map(t => `
+        <g transform="translate(${t.tx.toFixed(1)}, ${t.ty.toFixed(1)})" style="pointer-events:none;">
+          <rect x="${(-t.ancho / 2).toFixed(1)}" y="${(-t.alto / 2).toFixed(1)}"
+                width="${t.ancho.toFixed(1)}" height="${t.alto}" rx="9"
+                fill="#0f172a" fill-opacity="0.94" stroke="${t.info.color}" stroke-width="1.8" />
+          <text x="0" y="-5" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="700">${escaparHTML(t.txtLinea1)}</text>
+          <text x="0" y="11" text-anchor="middle" fill="${t.colorLogro}" font-size="10.5" font-weight="800">${escaparHTML(t.txtLinea2)}</text>
+        </g>
+      `).join('');
+
+      contenedor.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="h-auto max-h-[470px] w-full select-none">
+          ${pathsSVG}
+          ${conectoresSVG}
+          ${etiquetasSVG}
+        </svg>
+      `;
+
+      enlazarTooltipMapaVE(contenedor);
+    }
+
+    function dibujarSVGEsquematicoVenezuela(contenedor, mapaRegPorId) {
+      const bloques = [
+        { id: 'Zulia', x: 40, y: 95, w: 125, h: 145 },
+        { id: 'Centro Occidente', x: 180, y: 75, w: 165, h: 135 },
+        { id: 'Banned Zone', x: 145, y: 230, w: 190, h: 135 },
+        { id: 'Centro', x: 360, y: 90, w: 165, h: 155 },
+        { id: 'Oriente Norte', x: 540, y: 80, w: 165, h: 115 },
+        { id: 'Oriente Sur', x: 405, y: 260, w: 280, h: 190 }
+      ];
+      contenedor.innerHTML = `
+        <svg viewBox="0 0 740 480" class="h-auto max-h-[420px] w-full select-none">
+          ${bloques.map(b => {
+            const info = mapaRegPorId[b.id];
+            const txtMeta = info.meta > 0 ? `Meta: ${fmtCompacto(info.meta)} (${info.logro.toFixed(0)}%)` : `${fmtPct(info.pct)} del total`;
+            return `
+              <g>
+                <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="18"
+                  fill="${info.color}" fill-opacity="0.86" stroke="#ffffff" stroke-width="3" />
+                <text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 - 12}" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">${escaparHTML(info.nombre)}</text>
+                <text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 8}" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">${fmtUSD(info.monto)}</text>
+                <text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 26}" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="800">${escaparHTML(txtMeta)}</text>
+              </g>`;
+          }).join('')}
+        </svg>
+      `;
+    }
+
+    function enlazarTooltipMapaVE(contenedor) {
+      const tip = document.getElementById('tooltipMapaVE');
+      const cajaPadre = contenedor.parentElement;
+
+      contenedor.querySelectorAll('.estado-mapa-path').forEach(p => {
+        p.addEventListener('mousemove', (ev) => {
+          const rect = cajaPadre.getBoundingClientRect();
+          const est = p.dataset.estado;
+          const reg = p.dataset.region;
+          const mEst = Number(p.dataset.montoEst || 0);
+          const qEst = Number(p.dataset.qtyEst || 0);
+          const mReg = Number(p.dataset.montoReg || 0);
+          const metaReg = Number(p.dataset.metaReg || 0);
+          const logroReg = p.dataset.logroReg;
+          const pctReg = p.dataset.pctReg;
+
+          const filaMetaHtml = metaReg > 0
+            ? `<div class="text-emerald-300">Meta Región: <strong>${fmtUSD(metaReg)}</strong> (${logroReg}% logro)</div>`
+            : `<div class="text-slate-400">Meta Región: Sin asignar</div>`;
+
+          tip.innerHTML = `
+            <div class="font-extrabold text-white">${escaparHTML(est)} <span class="font-normal text-slate-300">(${escaparHTML(reg)})</span></div>
+            <div class="mt-1 text-slate-200">Estado: <strong class="text-white">${fmtUSD(mEst)}</strong> · ${qEst} eq.</div>
+            <div class="text-blue-300">Venta Región: <strong>${fmtUSD(mReg)}</strong> (${pctReg}% part.)</div>
+            ${filaMetaHtml}
+          `;
+          tip.classList.remove('hidden');
+          const left = Math.min(rect.width - 230, Math.max(8, ev.clientX - rect.left + 14));
+          const top = Math.max(8, ev.clientY - rect.top - 72);
+          tip.style.left = left + 'px';
+          tip.style.top = top + 'px';
+        });
+
+        p.addEventListener('mouseleave', () => {
+          tip.classList.add('hidden');
+        });
+      });
+    }
+
+    function dibujarGraficoUnidadesEstado(actuales, mKey) {
+      const campoUnidad = document.getElementById('selTipoUnidadEstado').value || 'dev';
+      const COLOR_BARRA_PROHIBIDO = '#94a3b8';
+      const COLOR_TEXTO_PROHIBIDO = '#64748b';
+
+      const acum = {};
+      LISTA_24_ESTADOS_VE.forEach(est => {
+        const regNombre = MAPA_ESTADO_REGION_VE[est].nombre;
+        acum[est] = {
+          estado: est,
+          region: regNombre,
+          esProhibido: regNombre === 'Banned Zone',
+          unidades: 0,
+          monto: 0
+        };
+      });
+
+      actuales.forEach(v => {
+        const estCanon = normalizarEstadoVE(v.est);
+        if (!estCanon || estCanon === 'EXCLUIR_DF' || !acum[estCanon]) return;
+        acum[estCanon].unidades += (v[campoUnidad] || 0);
+        acum[estCanon].monto += (v[mKey] || 0);
+      });
+
+      const lista = Object.values(acum).sort((a, b) => {
+        const aCon = a.unidades > 0 ? 1 : 0;
+        const bCon = b.unidades > 0 ? 1 : 0;
+        if (bCon !== aCon) return bCon - aCon;
+        if (b.unidades !== a.unidades) return b.unidades - a.unidades;
+        return a.estado.localeCompare(b.estado, 'es');
+      });
+
+      const totalUnidades = lista.reduce((s, x) => s + Math.max(0, x.unidades), 0);
+      const conPresencia = lista.filter(x => x.unidades > 0);
+      const sinPresencia = lista.filter(x => x.unidades <= 0);
+
+      document.getElementById('badgeEstadosConPresencia').textContent =
+        `Con presencia: ${conPresencia.length} / 24 estados`;
+      document.getElementById('badgeEstadosSinPresencia').textContent =
+        `Sin presencia: ${sinPresencia.length} estados`;
+
+      const contChips = document.getElementById('listaEstadosSinPresencia');
+      if (sinPresencia.length === 0) {
+        contChips.innerHTML = `<span class="rounded-lg bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">¡Cobertura total! Presencia activa en los 24 estados de Venezuela.</span>`;
+      } else {
+        contChips.innerHTML = sinPresencia.map(x => {
+          if (x.esProhibido) {
+            return `
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 shadow-2xs">
+                <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+                ${escaparHTML(x.estado)}
+                <span class="font-normal text-slate-500">(Banned Zone)</span>
+              </span>`;
+          }
+          return `
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-bold text-rose-700 shadow-2xs">
+              <span class="h-2 w-2 rounded-full bg-rose-500"></span>
+              ${escaparHTML(x.estado)}
+              <span class="font-normal text-slate-400">(${escaparHTML(x.region)})</span>
+            </span>`;
+        }).join('');
+      }
+
+      const pluginEtiquetasUnidades = {
+        id: 'pluginEtiquetasUnidades',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          const meta = chart.getDatasetMeta(0);
+          if (!meta || !meta.data) return;
+          ctx.save();
+          ctx.textBaseline = 'middle';
+
+          meta.data.forEach((barra, i) => {
+            const item = lista[i];
+            if (!item) return;
+            if (item.unidades > 0) {
+              const pct = totalUnidades > 0 ? ((item.unidades / totalUnidades) * 100).toFixed(1) + '%' : '0%';
+              ctx.font = '700 11px Inter, sans-serif';
+              ctx.fillStyle = item.esProhibido ? COLOR_TEXTO_PROHIBIDO : '#0f172a';
+              ctx.fillText(`${item.unidades} unid. (${pct})`, barra.x + 7, barra.y);
+            } else {
+              ctx.font = '700 10.5px Inter, sans-serif';
+              if (item.esProhibido) {
+                ctx.fillStyle = COLOR_TEXTO_PROHIBIDO;
+                ctx.fillText('0 unid. · ZONA PROHIBIDA', barra.x + 8, barra.y);
+              } else {
+                ctx.fillStyle = '#e11d48';
+                ctx.fillText('0 unid. · SIN PRESENCIA', barra.x + 8, barra.y);
+              }
+            }
+          });
+          ctx.restore();
+        }
+      };
+
+      montarChart('unidadesEstado', 'chartUnidadesEstado', {
+        type: 'bar',
+        plugins: [pluginEtiquetasUnidades],
+        data: {
+          labels: lista.map(x => {
+            if (x.unidades > 0) return x.estado;
+            return x.esProhibido ? `⊘ ${x.estado}` : `⚠ ${x.estado}`;
+          }),
+          datasets: [{
+            label: 'Unidades Vendidas',
+            data: lista.map(x => x.unidades),
+            backgroundColor: lista.map(x => {
+              if (x.esProhibido) return x.unidades > 0 ? COLOR_BARRA_PROHIBIDO : '#cbd5e1';
+              return x.unidades > 0 ? '#2563eb' : '#fda4af';
+            }),
+            borderRadius: 4,
+            barPercentage: 0.76
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 175 } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const it = lista[ctx.dataIndex];
+                  const tagZona = it.esProhibido ? 'Banned Zone (Prohibido)' : it.region;
+                  if (it.unidades <= 0) return `0 unidades · Región: ${tagZona}`;
+                  const pct = totalUnidades > 0 ? ((it.unidades / totalUnidades) * 100).toFixed(1) : '0.0';
+                  return `${it.unidades} unidades (${pct}%) · Ventas: ${fmtUSD(it.monto)} · Región: ${tagZona}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              ticks: { precision: 0, font: { size: 10 } },
+              grid: { color: '#f1f5f9' }
+            },
+            y: {
+              ticks: {
+                autoSkip: false,
+                font: { size: 11, weight: '600' },
+                color: (ctx) => {
+                  const it = lista[ctx.index];
+                  if (!it) return '#1e293b';
+                  if (it.esProhibido) return COLOR_TEXTO_PROHIBIDO;
+                  return it.unidades <= 0 ? '#be123c' : '#1e293b';
+                }
+              },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    /* ===================================================================== */
+    /* MODAL DE METAS ANUALES POR REGIÓN (CON FETCH A APPS SCRIPT)           */
+    /* ===================================================================== */
+    function abrirModalRegiones() {
+      APP.borradorMetasRegiones = DEFINICION_REGIONES_VE.map(def => {
+        const guardada = (APP.metasRegiones || []).find(
+          r => r.region.toLowerCase() === def.id.toLowerCase()
+        );
+        return {
+          region: def.id,
+          color: def.color,
+          estados: def.estados,
+          anual: guardada ? Math.round(Number(guardada.anual) || 0) : 0
+        };
+      });
+
+      document.getElementById('msgEstadoModalRegiones').textContent = '';
+      renderizarModalRegiones();
+
+      const modal = document.getElementById('modalMetasRegiones');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function cerrarModalRegiones() {
+      const modal = document.getElementById('modalMetasRegiones');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderizarModalRegiones() {
+      const cont = document.getElementById('listaInputsRegionesModal');
+      cont.innerHTML = APP.borradorMetasRegiones.map((item, idx) => `
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div class="min-w-[200px] flex-1">
+            <div class="flex items-center gap-2">
+              <span class="h-3 w-3 rounded-full" style="background-color:${item.color}"></span>
+              <span class="text-sm font-bold text-slate-900">${escaparHTML(item.region)}</span>
+            </div>
+            <p class="mt-0.5 text-[11px] text-slate-500">${item.estados.join(', ')}</p>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <div class="w-40">
+              <label class="block text-[10px] font-bold uppercase text-slate-500">Meta Anual (USD)</label>
+              <input type="number" step="1000" min="0" data-reg-idx="${idx}"
+                value="${Math.round(item.anual)}"
+                class="inp-meta-region mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900" />
+            </div>
+            <div class="w-28 text-right">
+              <span class="block text-[10px] font-bold uppercase text-slate-400">Mensual (÷ 12)</span>
+              <span id="txtMensualReg_${idx}" class="mt-1 block text-xs font-bold text-slate-700">${fmtUSD(item.anual / 12)}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      cont.querySelectorAll('.inp-meta-region').forEach(inp => {
+        inp.addEventListener('input', (ev) => {
+          const idx = Number(ev.target.dataset.regIdx);
+          const val = Math.max(0, parseFloat(ev.target.value) || 0);
+          APP.borradorMetasRegiones[idx].anual = val;
+          const lblMes = document.getElementById('txtMensualReg_' + idx);
+          if (lblMes) lblMes.textContent = fmtUSD(val / 12);
+          actualizarResumenModalRegiones();
+        });
+      });
+
+      actualizarResumenModalRegiones();
+    }
+
+    function actualizarResumenModalRegiones() {
+      const metaGlobal = Number(APP.metas.global) || 0;
+      const suma = (APP.borradorMetasRegiones || []).reduce((a, x) => a + (Number(x.anual) || 0), 0);
+      const diff = Math.round(suma - metaGlobal);
+
+      document.getElementById('txtMetaGlobalRefRegion').textContent = fmtUSD(metaGlobal);
+      document.getElementById('txtSumaRegionesModal').textContent = fmtUSD(suma);
+
+      const badge = document.getElementById('badgeBalanceRegionesModal');
+      if (Math.abs(diff) <= 1) {
+        badge.textContent = 'Cuadrado exacto ($0)';
+        badge.className = 'mt-1 inline-flex items-center rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800';
+      } else if (diff < 0) {
+        badge.textContent = `Faltan ${fmtUSD(Math.abs(diff))}`;
+        badge.className = 'mt-1 inline-flex items-center rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800';
+      } else {
+        badge.textContent = `Excede +${fmtUSD(diff)}`;
+        badge.className = 'mt-1 inline-flex items-center rounded-lg bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800';
+      }
+    }
+
+    async function recalcularRegionesServidor(modo) {
+      const msg = document.getElementById('msgEstadoModalRegiones');
+      msg.textContent = 'Calculando...';
+      try {
+        const res = await llamarAPI('restablecerMetasRegiones', { modo });
+        if (!res || !res.ok) {
+          msg.textContent = 'Error: ' + (res && res.mensaje ? res.mensaje : 'No se pudo recalcular');
+          return;
+        }
+        APP.metasRegiones = res.metasRegiones || [];
+        abrirModalRegiones();
+        renderizarTodo();
+        document.getElementById('msgEstadoModalRegiones').textContent =
+          modo === 'equitativo' ? 'Reparto equitativo aplicado.' : 'Sugerencia histórica aplicada.';
+      } catch (err) {
+        msg.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+      }
+    }
+
+    async function guardarMetasRegionesEnServidor() {
+      const btn = document.getElementById('btnGuardarMetasRegiones');
+      const msg = document.getElementById('msgEstadoModalRegiones');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      msg.textContent = 'Guardando en Google Sheets...';
+
+      const payload = APP.borradorMetasRegiones.map(x => ({
+        region: x.region,
+        anual: Math.max(0, Math.round(Number(x.anual) || 0))
+      }));
+
+      try {
+        const res = await llamarAPI('guardarMetasRegiones', { payload });
+        btn.disabled = false;
+        btn.textContent = 'Guardar Metas Regionales';
+        if (!res || !res.ok) {
+          msg.textContent = 'Error: ' + (res && res.mensaje ? res.mensaje : 'No se pudo guardar.');
+          return;
+        }
+        APP.metasRegiones = res.metasRegiones || [];
+        renderizarTodo();
+        cerrarModalRegiones();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Guardar Metas Regionales';
+        msg.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+      }
+    }
+
+    /* ---------------- MODAL INTERACTIVO DE METAS POR VENDEDOR ------------ */
+    function abrirModalMetas() {
+      APP.borradorMetas = JSON.parse(JSON.stringify(APP.metas));
+      if (!APP.borradorMetas.vendedores.length) {
+        APP.borradorMetas.vendedores.push({ vendedor: 'Nuevo Vendedor', meses: new Array(12).fill(0), total: 0 });
+      }
+      APP.vendedorModalIdx = 0;
+      document.getElementById('inpMetaGlobal').value = Math.round(APP.borradorMetas.global);
+      document.getElementById('msgEstadoModal').textContent = '';
+      refrescarVistaModal();
+      const modal = document.getElementById('modalMetas');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function cerrarModalMetas() {
+      const modal = document.getElementById('modalMetas');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function refrescarVistaModal() {
+      const b = APP.borradorMetas;
+      const sel = document.getElementById('selVendedorModal');
+      sel.innerHTML = b.vendedores.map((v, idx) =>
+        `<option value="${idx}">${escaparHTML(v.vendedor)} (${fmtUSD(sumarArr(v.meses))})</option>`
+      ).join('');
+      if (APP.vendedorModalIdx >= b.vendedores.length) APP.vendedorModalIdx = Math.max(0, b.vendedores.length - 1);
+      sel.value = String(APP.vendedorModalIdx);
+
+      renderizarInputsMesesModal();
+      actualizarTotalesModal();
+    }
+
+    function renderizarInputsMesesModal() {
+      const grid = document.getElementById('gridMesesModal');
+      const actual = APP.borradorMetas.vendedores[APP.vendedorModalIdx];
+      if (!actual) {
+        grid.innerHTML = '<p class="col-span-3 text-xs text-slate-500">Añade al menos un vendedor.</p>';
+        return;
+      }
+
+      grid.innerHTML = MESES.map((mNombre, idx) => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+          <label class="block text-[11px] font-bold uppercase text-slate-500">${mNombre} 2026</label>
+          <input type="number" step="100" min="0" data-mes-idx="${idx}"
+            value="${Math.round(actual.meses[idx] || 0)}"
+            class="inp-mes-modal mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-900" />
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.inp-mes-modal').forEach(inp => {
+        inp.addEventListener('input', (ev) => {
+          const i = Number(ev.target.dataset.mesIdx);
+          const val = Math.max(0, parseFloat(ev.target.value) || 0);
+          APP.borradorMetas.vendedores[APP.vendedorModalIdx].meses[i] = val;
+          actualizarTotalesModal();
+        });
+      });
+    }
+
+    function actualizarTotalesModal() {
+      const b = APP.borradorMetas;
+      b.global = Math.max(0, parseFloat(document.getElementById('inpMetaGlobal').value) || 0);
+
+      let sumaGlobal = 0;
+      b.vendedores.forEach(v => {
+        v.total = sumarArr(v.meses);
+        sumaGlobal += v.total;
+      });
+
+      document.getElementById('txtSumaIndividual').textContent = fmtUSD(sumaGlobal);
+
+      const diff = Math.round(sumaGlobal - b.global);
+      const badge = document.getElementById('badgeBalanceModal');
+      if (Math.abs(diff) <= 1) {
+        badge.textContent = 'Cuadrado exacto ($0)';
+        badge.className = 'mt-1 inline-flex items-center rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800';
+      } else if (diff < 0) {
+        badge.textContent = `Déficit: faltan ${fmtUSD(Math.abs(diff))} por asignar`;
+        badge.className = 'mt-1 inline-flex items-center rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800';
+      } else {
+        badge.textContent = `Superávit: excede en +${fmtUSD(diff)}`;
+        badge.className = 'mt-1 inline-flex items-center rounded-lg bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-800';
+      }
+
+      const vendActual = b.vendedores[APP.vendedorModalIdx];
+      const totVend = vendActual ? vendActual.total : 0;
+      document.getElementById('txtTotalVendedorModal').textContent = fmtUSD(totVend);
+      document.getElementById('txtPesoVendedorModal').textContent =
+        b.global > 0 ? `${((totVend / b.global) * 100).toFixed(1)}% de la meta global` : '0%';
+
+      const sel = document.getElementById('selVendedorModal');
+      Array.from(sel.options).forEach((opt, i) => {
+        if (b.vendedores[i]) opt.textContent = `${b.vendedores[i].vendedor} (${fmtUSD(b.vendedores[i].total)})`;
+      });
+
+      const lista = document.getElementById('listaResumenMetas');
+      lista.innerHTML = b.vendedores.map((v, idx) => `
+        <button type="button" data-idx="${idx}"
+          class="fila-resumen-vend flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-blue-50 ${
+            idx === APP.vendedorModalIdx ? 'bg-blue-50 font-bold text-blue-800' : 'text-slate-700'
+          }">
+          <span class="truncate pr-2">${escaparHTML(v.vendedor)}</span>
+          <span class="font-semibold">${fmtUSD(v.total)}</span>
+        </button>
+      `).join('');
+
+      lista.querySelectorAll('.fila-resumen-vend').forEach(btn => {
+        btn.addEventListener('click', () => {
+          APP.vendedorModalIdx = Number(btn.dataset.idx);
+          document.getElementById('selVendedorModal').value = String(APP.vendedorModalIdx);
+          renderizarInputsMesesModal();
+          actualizarTotalesModal();
+        });
+      });
+    }
+
+    function sumarArr(arr) {
+      return (arr || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    }
+
+    /* ----------------------- EVENTOS DE INTERFAZ ------------------------- */
+    function enlazarEventos() {
+      ['fAnio', 'fMes', 'fVendedor', 'fLinea', 'fCiudad', 'selMetrica', 'selTipoUnidadEstado'].forEach(id => {
+        document.getElementById(id).addEventListener('change', renderizarTodo);
+      });
+      document.getElementById('fEstado').addEventListener('change', () => {
+        actualizarSelectorCiudad();
+        renderizarTodo();
+      });
+
+      document.getElementById('btnResetFiltros').addEventListener('click', () => {
+        poblarSelectoresIniciales();
+        document.getElementById('selMetrica').value = 'vb';
+        renderizarTodo();
+      });
+
+      document.getElementById('btnRefrescar').addEventListener('click', async () => {
+        document.getElementById('loader').classList.remove('hidden');
+        try { await llamarAPI('limpiarCache'); } catch (e) {}
+        await cargarServidor(true);
+      });
+
+      document.getElementById('btnAbrirModal').addEventListener('click', abrirModalMetas);
+      document.getElementById('btnCerrarModal').addEventListener('click', cerrarModalMetas);
+      document.getElementById('btnCancelarModal').addEventListener('click', cerrarModalMetas);
+
+      document.getElementById('inpMetaGlobal').addEventListener('input', actualizarTotalesModal);
+
+      document.getElementById('selVendedorModal').addEventListener('change', (e) => {
+        APP.vendedorModalIdx = Number(e.target.value);
+        renderizarInputsMesesModal();
+        actualizarTotalesModal();
+      });
+
+      document.getElementById('btnRepartir12').addEventListener('click', () => {
+        const montoAnual = parseFloat(document.getElementById('inpAnualRapido').value);
+        if (!isFinite(montoAnual) || montoAnual < 0) return;
+        const vend = APP.borradorMetas.vendedores[APP.vendedorModalIdx];
+        if (!vend) return;
+        const baseMes = Math.floor(montoAnual / 12);
+        const resto = Math.round(montoAnual - baseMes * 12);
+        vend.meses = new Array(12).fill(baseMes);
+        vend.meses[11] += resto;
+        renderizarInputsMesesModal();
+        actualizarTotalesModal();
+      });
+
+      document.getElementById('btnAgregarVendedorModal').addEventListener('click', () => {
+        const existentes = new Set(APP.borradorMetas.vendedores.map(v => v.vendedor.toLowerCase()));
+        const sugeridos = valoresUnicos(APP.ventas.map(v => v.vend)).filter(n => !existentes.has(n.toLowerCase()));
+        const nombre = prompt(
+          sugeridos.length
+            ? `Nombre del vendedor a incluir (ej. ${sugeridos.slice(0, 3).join(', ')}):`
+            : 'Nombre exacto del vendedor:'
+        );
+        if (!nombre || !nombre.trim()) return;
+        APP.borradorMetas.vendedores.push({
+          vendedor: nombre.trim(),
+          meses: new Array(12).fill(0),
+          total: 0
+        });
+        APP.vendedorModalIdx = APP.borradorMetas.vendedores.length - 1;
+        refrescarVistaModal();
+      });
+
+      document.getElementById('btnEliminarVendedorModal').addEventListener('click', () => {
+        const vend = APP.borradorMetas.vendedores[APP.vendedorModalIdx];
+        if (!vend) return;
+        if (!confirm(`¿Quitar a "${vend.vendedor}" de la hoja Metas_2026?`)) return;
+        APP.borradorMetas.vendedores.splice(APP.vendedorModalIdx, 1);
+        APP.vendedorModalIdx = 0;
+        refrescarVistaModal();
+      });
+
+      document.getElementById('btnRecalcPonderado').addEventListener('click', () => recalcularDesdeServidor('ponderado'));
+      document.getElementById('btnRecalcEquitativo').addEventListener('click', () => recalcularDesdeServidor('equitativo'));
+      document.getElementById('btnGuardarMetas').addEventListener('click', guardarMetasEnServidor);
+
+      document.getElementById('btnAbrirModalRegiones').addEventListener('click', abrirModalRegiones);
+      document.getElementById('btnCerrarModalRegiones').addEventListener('click', cerrarModalRegiones);
+      document.getElementById('btnCancelarModalRegiones').addEventListener('click', cerrarModalRegiones);
+      document.getElementById('btnSugerirRegionesHist').addEventListener('click', () => recalcularRegionesServidor('ponderado'));
+      document.getElementById('btnRepartirRegionesEq').addEventListener('click', () => recalcularRegionesServidor('equitativo'));
+      document.getElementById('btnGuardarMetasRegiones').addEventListener('click', guardarMetasRegionesEnServidor);
+    }
+
+    async function recalcularDesdeServidor(modo) {
+      const msg = document.getElementById('msgEstadoModal');
+      msg.textContent = 'Recalculando distribución...';
+      try {
+        const res = await llamarAPI('restablecerMetas', { modo });
+        if (!res || !res.ok) {
+          msg.textContent = 'Error: ' + (res && res.mensaje ? res.mensaje : 'No se pudo recalcular');
+          return;
+        }
+        APP.metas = res.metas;
+        APP.borradorMetas = JSON.parse(JSON.stringify(res.metas));
+        APP.vendedorModalIdx = 0;
+        document.getElementById('inpMetaGlobal').value = Math.round(APP.borradorMetas.global);
+        refrescarVistaModal();
+        renderizarTodo();
+        msg.textContent = modo === 'equitativo' ? 'Distribución equitativa aplicada.' : 'Distribución histórica aplicada.';
+      } catch (e) {
+        msg.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    async function guardarMetasEnServidor() {
+      const btn = document.getElementById('btnGuardarMetas');
+      const msg = document.getElementById('msgEstadoModal');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      msg.textContent = 'Escribiendo en Metas_2026...';
+
+      try {
+        const res = await llamarAPI('guardarMetas', { payload: APP.borradorMetas });
+        btn.disabled = false;
+        btn.textContent = 'Guardar en Google Sheets';
+        if (!res || !res.ok) {
+          msg.textContent = 'Error: ' + (res && res.mensaje ? res.mensaje : 'No se pudo guardar.');
+          return;
+        }
+        APP.metas = res.metas;
+        poblarSelectoresIniciales();
+        renderizarTodo();
+        cerrarModalMetas();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Guardar en Google Sheets';
+        msg.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+      }
+    }
+  </script>
+
+  <!-- ====================================================================== -->
+  <!-- MÓDULO INDEPENDIENTE DE TRADUCCIÓN (ES <-> EN)                         -->
+  <!-- ====================================================================== -->
+  <script>
+    (function () {
+      let idiomaActual = 'es';
+
+      const MESES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const MAPA_MESES = {
+        Ene: 'Jan', Feb: 'Feb', Mar: 'Mar', Abr: 'Apr', May: 'May', Jun: 'Jun',
+        Jul: 'Jul', Ago: 'Aug', Sep: 'Sep', Oct: 'Oct', Nov: 'Nov', Dic: 'Dec'
+      };
+
+      const DICCIONARIO_ESTATICO = {
+        'Cargando Inteligencia Comercial 2026...': 'Loading Commercial Intelligence 2026...',
+        'Sincronizando ventas, cartera y metas desde Google Sheets': 'Syncing sales, portfolio, and targets from Google Sheets',
+        'Inteligencia Comercial & Control de Metas': 'Commercial Intelligence & Target Control',
+        'Meta 2026:': '2026 Target:',
+        'Conectando con Google Sheets...': 'Connecting to Google Sheets...',
+        'Criterio $:': 'Criteria $:',
+        'Limpiar Filtros': 'Clear Filters',
+        'Sincronizar': 'Sync',
+        'Configurar Metas': 'Configure Targets',
+        'Año': 'Year',
+        'Mes': 'Month',
+        'Vendedor': 'Salesperson',
+        'Línea de Producto': 'Product Line',
+        'Estado': 'State',
+        'Ciudad': 'City',
+        'Ventas Reales vs. Meta': 'Actual Sales vs. Target',
+        'Meta periodo:': 'Period target:',
+        'Proyección Cierre (Run Rate)': 'Closing Forecast (Run Rate)',
+        'Ritmo actual': 'Current pace',
+        'Calculando ritmo diario...': 'Calculating daily pace...',
+        'Ticket Promedio (AOV)': 'Average Ticket (AOV)',
+        'Promedio por Nota de Entrega facturada': 'Average per billed Delivery Note',
+        'Pedidos y Unidades': 'Orders & Units',
+        'Operación': 'Operations',
+        'pedidos únicos': 'unique orders',
+        'Equipos (': 'Devices (',
+        'Ítems totales:': 'Total items:',
+        'Ingreso Financiero VIVA': 'VIVA Financial Income',
+        'Mix modalidades': 'Payment mode mix',
+        'Ventas de contado': 'Cash Sales',
+        'Créditos menores a 12 meses': 'Credits < 12 Months',
+        'Ventas a crédito': 'Credit Sales',
+        'Comisiones Comerciales': 'Sales Commissions',
+        'Nómina vs. Freelance': 'Payroll vs. Freelance',
+        'Comparativo Anual por Mes (2024 vs. 2025 vs. 2026)': 'Monthly Year-over-Year Comparison (2024 vs. 2025 vs. 2026)',
+        'Respeta filtros de Vendedor, Línea y Estado para comparar desempeño interanual': 'Respects Salesperson, Line, and State filters to compare YoY performance',
+        'Evolución Mensual vs. Curva de Meta 2026': 'Monthly Evolution vs. 2026 Target Curve',
+        'Barra en 3 segmentos: Contado (% en etiqueta) + Créd. <12m + Crédito · Línea: Meta': '3-segment bar: Cash (% label) + Cred. <12m + Credit · Line: Target',
+        'Ranking de Vendedores (Venta Real vs. Meta)': 'Salespeople Ranking (Actual Sales vs. Target)',
+        'Top 10 asesores ordenados por facturación en el periodo': 'Top 10 reps ranked by billing in the period',
+        'Distribución Geográfica (Top Estados)': 'Geographic Distribution (Top States)',
+        'Participación territorial acumulada en USD': 'Cumulative regional share in USD',
+        'Mix por Línea de Producto': 'Product Line Mix',
+        'Participación por especialidad médica': 'Share by medical specialty',
+        'Mapa de Venezuela por Región Comercial (Venta vs. Meta y % Participación)': 'Venezuela Map by Sales Region (Sales vs. Target & % Share)',
+        'Metas por Región': 'Targets by Region',
+        'Región': 'Region',
+        'Venta ($)': 'Sales ($)',
+        'Meta ($)': 'Target ($)',
+        '% Part.': '% Share',
+        'Configurar Metas Anuales por Región': 'Configure Annual Targets by Region',
+        'Se guardan en': 'Saved in',
+        'y se dividen ÷ 12 al filtrar un mes': 'and divided ÷ 12 when filtering a month',
+        'Meta Global Referencia': 'Reference Global Target',
+        'Suma 6 Regiones (Anual)': 'Sum of 6 Regions (Annual)',
+        'Sugerir según Historial': 'Suggest from History',
+        'Partes Iguales': 'Equal Split',
+        'Guardar Metas Regionales': 'Save Regional Targets',
+        'Unidades Vendidas por Estado y Cobertura Nacional (Sin Dependencias Federales)': 'Units Sold by State & National Coverage (Excl. Federal Dependencies)',
+        'Evaluación de los 24 estados · Azul: Activos · Gris: Estados Prohibidos (Banned Zone) · Rojo: Sin presencia': '24-state evaluation · Blue: Active · Gray: Banned Zone · Red: No presence',
+        'Conteo:': 'Count:',
+        'Estados sin presencia comercial en el periodo (0 unidades):': 'States with no commercial presence in the period (0 units):',
+        'Matriz Detallada de Desempeño Comercial por Vendedor': 'Detailed Sales Performance Matrix by Salesperson',
+        'Detalle de ventas, meta proporcional del filtro activo, % de logro, pedidos y ticket promedio': 'Sales breakdown, proportional target for active filter, % achievement, orders, and average ticket',
+        'Esquema': 'Scheme',
+        'Venta Real': 'Actual Sales',
+        'Meta Periodo': 'Period Target',
+        '% Logro': '% Achiev.',
+        'Pedidos': 'Orders',
+        'Ticket Prom.': 'Avg. Ticket',
+        'Ingreso VIVA': 'VIVA Income',
+        'Configuración Dinámica de Metas 2026': '2026 Dynamic Target Configuration',
+        'Edita cuotas mes a mes por asesor y guarda directamente en la pestaña': 'Edit monthly quotas per rep and save directly to tab',
+        'Meta Global Anual (USD)': 'Annual Global Target (USD)',
+        'Suma Metas Individuales': 'Sum of Individual Targets',
+        'Balance vs. Meta Global': 'Balance vs. Global Target',
+        'Calculando...': 'Calculating...',
+        'Seleccionar Vendedor': 'Select Salesperson',
+        '+ Añadir asesor': '+ Add rep',
+        'Cuota Anual del Vendedor Seleccionado': 'Selected Salesperson Annual Quota',
+        'Asignación rápida anual para este asesor:': 'Quick annual assignment for this rep:',
+        '÷ 12 meses': '÷ 12 months',
+        'Desglose Mensual 2026 (USD)': '2026 Monthly Breakdown (USD)',
+        'Quitar asesor de metas': 'Remove rep from targets',
+        'Sugerir Ponderado (Histórico)': 'Suggest Weighted (Historical)',
+        'Repartir 100% Equitativo': 'Split 100% Equally',
+        'Cancelar': 'Cancel',
+        'Guardar en Google Sheets': 'Save to Google Sheets'
+      };
+
+      const DICCIONARIO_OPCIONES = {
+        'Venta Real (Base Imponible)': 'Actual Sales (Taxable Base)',
+        'Contrato Total (c/VIVA)': 'Total Contract (w/VIVA)',
+        'Factura Equipo (c/IVA)': 'Equipment Invoice (w/VAT)',
+        'Equipos (Device)': 'Devices (Equipment)',
+        'Ítems Totales': 'Total Items',
+        'Todos los años': 'All years',
+        'Todos los meses': 'All months',
+        'Todos los vendedores': 'All salespeople',
+        'Todas las líneas': 'All product lines',
+        'Todos los estados': 'All states',
+        'Todas las ciudades': 'All cities',
+        'Todas (Sin col. Ciudad)': 'All (No City col.)',
+        ...MAPA_MESES
+      };
+      const DICCIONARIO_OPCIONES_INV = Object.fromEntries(
+        Object.entries(DICCIONARIO_OPCIONES).map(([es, en]) => [en, es])
+      );
+
+      const nodosRegistrados = [];
+
+      function registrarNodosEstaticos() {
+        const caminante = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+        let nodo;
+        while ((nodo = caminante.nextNode())) {
+          const padre = nodo.parentElement;
+          if (!padre || padre.tagName === 'SCRIPT' || padre.tagName === 'STYLE' || padre.tagName === 'OPTION') continue;
+          const limpio = nodo.nodeValue.trim();
+          if (limpio && DICCIONARIO_ESTATICO[limpio]) {
+            nodosRegistrados.push({
+              nodo,
+              es: nodo.nodeValue,
+              en: nodo.nodeValue.replace(limpio, DICCIONARIO_ESTATICO[limpio])
+            });
+          }
+        }
+      }
+
+      function traducirSelectores() {
+        const ids = ['selMetrica', 'selTipoUnidadEstado', 'fAnio', 'fMes', 'fVendedor', 'fLinea', 'fEstado', 'fCiudad'];
+        ids.forEach(id => {
+          const sel = document.getElementById(id);
+          if (!sel) return;
+          Array.from(sel.options).forEach(opt => {
+            const esOpcionSistema = opt.value === 'ALL' || id === 'selMetrica' || id === 'selTipoUnidadEstado' || id === 'fMes';
+            if (!esOpcionSistema) return;
+            const txt = opt.textContent.trim();
+            if (idiomaActual === 'en' && DICCIONARIO_OPCIONES[txt]) {
+              opt.textContent = DICCIONARIO_OPCIONES[txt];
+            } else if (idiomaActual === 'es' && DICCIONARIO_OPCIONES_INV[txt]) {
+              opt.textContent = DICCIONARIO_OPCIONES_INV[txt];
+            }
+          });
+        });
+      }
+
+      function reemplazarPatron(id, reglas) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const txt = el.textContent.trim();
+        for (const [patron, reemplazo] of reglas) {
+          if (typeof patron === 'string' && txt === patron) {
+            el.textContent = reemplazo;
+            return;
+          } else if (patron instanceof RegExp && patron.test(txt)) {
+            el.textContent = txt.replace(patron, reemplazo);
+            return;
+          }
+        }
+      }
+
+      function traducirTextosDinamicos() {
+        if (idiomaActual !== 'en') return;
+
+        reemplazarPatron('subtituloCorte', [
+          ['Conectando con Google Sheets...', 'Connecting to Google Sheets...'],
+          [/^Última venta registrada en base: (.+) · (.+) líneas facturadas$/, (_, fecha, lin) =>
+            `Last recorded sale in database: ${fecha === 'N/D' ? 'N/A' : fecha} · ${lin} billed lines`]
+        ]);
+
+        reemplazarPatron('cajaError', [
+          [/^Error al leer Google Sheets: (.+)$/, 'Error reading Google Sheets: $1']
+        ]);
+
+        reemplazarPatron('kpi1YoY', [['Sin base YoY', 'No YoY base']]);
+        reemplazarPatron('kpi3YoY', [['Sin base YoY', 'No YoY base']]);
+
+        reemplazarPatron('kpi2Detalle', [
+          ['Calculando ritmo diario...', 'Calculating daily pace...'],
+          ['Periodo histórico cerrado', 'Closed historical period'],
+          [/^Ritmo de (.+)\/día \((.+)\/(.+) días\)$/, 'Pace of $1/day ($2/$3 days)'],
+          [/^Proyección mes en curso \((.+)\/(.+) días\)$/, 'Current month forecast ($1/$2 days)']
+        ]);
+
+        reemplazarPatron('kpi2Brecha', [
+          ['Sin meta asignada para este filtro', 'No target assigned for this filter'],
+          [/^(.+) de la meta \((.+)\)$/, '$1 of target ($2)']
+        ]);
+
+        reemplazarPatron('kpi3Sub', [
+          ['Calculado sobre órdenes únicas', 'Calculated on unique orders'],
+          [/^Año previo: (.+) por pedido$/, 'Previous year: $1 per order']
+        ]);
+
+        reemplazarPatron('kpi5Sub', [
+          [/^(.+) Créd · (.+) <12m · (.+) Cash$/, '$1 Cred · $2 <12m · $3 Cash']
+        ]);
+
+        reemplazarPatron('kpi6PctPart', [[/^(.+) del total$/, '$1 of total']]);
+        reemplazarPatron('kpi6bPctPart', [[/^(.+) del total$/, '$1 of total']]);
+        reemplazarPatron('kpi7PctPart', [[/^(.+) del total$/, '$1 of total']]);
+
+        reemplazarPatron('kpi6Sub', [[/^(.+) oper\. CASH$/, '$1 CASH ops']]);
+        reemplazarPatron('kpi6bSub', [[/^(.+) oper\. CREDIT BNH$/, '$1 CREDIT BNH ops']]);
+        reemplazarPatron('kpi7Sub', [
+          [/^(.+) oper\. · Plazo: (.+) m$/, '$1 ops · Term: $2 mos']
+        ]);
+
+        reemplazarPatron('kpi8Tasa', [[/^(.+) s\/Base$/, '$1 of Base']]);
+        reemplazarPatron('kpi8Sub', [
+          ['Nómina vs. Freelance', 'Payroll vs. Freelance'],
+          [/^(.+) Nómina · (.+) Freelance$/, '$1 Payroll · $2 Freelance']
+        ]);
+
+        reemplazarPatron('tituloEvolucion', [
+          [/^Evolución Mensual (.+) vs\. Curva de Meta 2026$/, 'Monthly Evolution $1 vs. 2026 Target Curve']
+        ]);
+
+        reemplazarPatron('subtituloMetaMapaVE', [
+          ['Comparando Ventas vs. Meta Anual de cada región (al filtrar un mes se divide ÷ 12 automáticamente)',
+           'Comparing Sales vs. Annual Target per region (automatically divided ÷ 12 when filtering a month)'],
+          [/^Mes filtrado \((.+)\): comparando Ventas del mes vs\. Meta Mensual por región \(Meta Anual ÷ 12\)$/,
+           'Filtered month ($1): comparing monthly Sales vs. Monthly Regional Target (Annual Target ÷ 12)']
+        ]);
+
+        reemplazarPatron('badgeTotalMapaVE', [
+          [/^Venta: (.+) \/ Meta: (.+)$/, 'Sales: $1 / Target: $2'],
+          [/^Total Nacional: (.+) eq\.$/, 'National Total: $1 units']
+        ]);
+        reemplazarPatron('badgeEstadosConPresencia', [
+          [/^Con presencia: (.+) estados$/, 'Active presence: $1 states']
+        ]);
+        reemplazarPatron('badgeEstadosSinPresencia', [
+          [/^Sin presencia: (.+) estados$/, 'No presence: $1 states']
+        ]);
+
+        ['tablaVendedoresBody', 'tablaRegionesVEBody'].forEach(idTb => {
+          const tb = document.getElementById(idTb);
+          if (!tb) return;
+          tb.querySelectorAll('td, span').forEach(celda => {
+            if (celda.children.length === 0) {
+              if (celda.textContent === 'Nómina') celda.textContent = 'Payroll';
+              if (celda.textContent === 'Sin meta') celda.textContent = 'No target';
+            }
+          });
+        });
+      }
+
+      function traducirModalDinamico() {
+        if (idiomaActual !== 'en') return;
+
+        reemplazarPatron('badgeBalanceModal', [
+          ['Calculando...', 'Calculating...'],
+          ['Cuadrado exacto ($0)', 'Exact match ($0)'],
+          [/^Déficit: faltan (.+) por asignar$/, 'Deficit: $1 left to assign'],
+          [/^Superávit: excede en \+(.+)$/, 'Surplus: exceeds by +$1']
+        ]);
+
+        reemplazarPatron('txtPesoVendedorModal', [
+          [/^(.+) de la meta global$/, '$1 of global target']
+        ]);
+
+        reemplazarPatron('msgEstadoModal', [
+          ['Recalculando distribución...', 'Recalculating distribution...'],
+          ['Distribución equitativa aplicada.', 'Equal distribution applied.'],
+          ['Distribución histórica aplicada.', 'Historical distribution applied.'],
+          ['Escribiendo en Metas_2026...', 'Writing to Metas_2026...']
+        ]);
+
+        const grid = document.getElementById('gridMesesModal');
+        if (grid) {
+          grid.querySelectorAll('label').forEach(lbl => {
+            lbl.textContent = lbl.textContent.replace(
+              /^(Ene|Feb|Mar|Abr|May|Jun|Jul|Ago|Sep|Oct|Nov|Dic) (\d{4})$/,
+              (_, m, anio) => `${MAPA_MESES[m] || m} ${anio}`
+            );
+          });
+          const pVacio = grid.querySelector('p');
+          if (pVacio && pVacio.textContent.trim() === 'Añade al menos un vendedor.') {
+            pVacio.textContent = 'Add at least one salesperson.';
+          }
+        }
+      }
+
+      function traducirConfigChart(config) {
+        if (idiomaActual !== 'en' || !config || !config.data) return config;
+
+        if (Array.isArray(config.data.labels) && config.data.labels.length === 12 && config.data.labels[0] === 'Ene') {
+          config.data.labels = MESES_EN.slice();
+        }
+
+        if (Array.isArray(config.data.datasets)) {
+          config.data.datasets.forEach(ds => {
+            if (!ds.label) return;
+            if (ds.label === 'Meta Asignada') ds.label = 'Assigned Target';
+            else if (ds.label === 'Venta Real') ds.label = 'Actual Sales';
+            else if (ds.label === 'Ventas de contado') ds.label = 'Cash Sales';
+            else if (ds.label === 'Créditos < 12 meses') ds.label = 'Credits < 12 mos';
+            else if (ds.label === 'Ventas a crédito') ds.label = 'Credit Sales';
+            else if (ds.label === 'Ventas por Estado') ds.label = 'Sales by State';
+            else if (ds.label === 'Unidades Vendidas') ds.label = 'Units Sold';
+            else if (/^Venta Real (\d+)$/.test(ds.label)) {
+              ds.label = ds.label.replace('Venta Real', 'Actual Sales');
+            }
+          });
+        }
+
+        const cb = config.options && config.options.plugins && config.options.plugins.tooltip && config.options.plugins.tooltip.callbacks;
+        if (cb) {
+          if (cb.afterBody) {
+            const origAfter = cb.afterBody;
+            cb.afterBody = function (items) {
+              const res = origAfter(items);
+              return typeof res === 'string'
+                ? res.replace('Total Mes:', 'Month Total:').replace('Cumplimiento:', 'Achievement:').replace('S/M', 'N/T')
+                : res;
+            };
+          }
+          if (cb.label) {
+            const origLabel = cb.label;
+            cb.label = function (ctx) {
+              const res = origLabel(ctx);
+              return typeof res === 'string' ? res.replace('% del total', '% of total') : res;
+            };
+          }
+        }
+        return config;
+      }
+
+      function aplicarIdiomaGeneral() {
+        document.documentElement.lang = idiomaActual;
+        document.title = idiomaActual === 'en'
+          ? 'Executive Commercial Intelligence Dashboard 2026'
+          : 'Dashboard Ejecutivo de Inteligencia Comercial 2026';
+
+        const txtBtn = document.getElementById('txtBtnIdioma');
+        const btnIdioma = document.getElementById('btnIdioma');
+        if (txtBtn && btnIdioma) {
+          txtBtn.textContent = idiomaActual === 'en' ? 'Español' : 'English';
+          btnIdioma.title = idiomaActual === 'en' ? 'Volver el panel a Español' : 'Translate dashboard to English';
+        }
+
+        const btnRefrescar = document.getElementById('btnRefrescar');
+        if (btnRefrescar) {
+          btnRefrescar.title = idiomaActual === 'en'
+            ? 'Reload fresh data from Google Sheets'
+            : 'Releer datos frescos desde Google Sheets';
+        }
+        const inpRapido = document.getElementById('inpAnualRapido');
+        if (inpRapido) {
+          inpRapido.placeholder = idiomaActual === 'en' ? 'E.g. 480000' : 'Ej. 480000';
+        }
+
+        nodosRegistrados.forEach(item => {
+          item.nodo.nodeValue = idiomaActual === 'en' ? item.en : item.es;
+        });
+
+        traducirSelectores();
+
+        try {
+          if (typeof renderizarTodo === 'function' && document.getElementById('fAnio').options.length > 0) {
+            renderizarTodo();
+          } else {
+            traducirTextosDinamicos();
+          }
+          const modal = document.getElementById('modalMetas');
+          if (modal && !modal.classList.contains('hidden') && typeof refrescarVistaModal === 'function') {
+            refrescarVistaModal();
+          }
+        } catch (err) {
+          traducirTextosDinamicos();
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        registrarNodosEstaticos();
+
+        if (typeof montarChart === 'function') {
+          const origMontarChart = montarChart;
+          montarChart = function (clave, idCanvas, config) {
+            return origMontarChart(clave, idCanvas, traducirConfigChart(config));
+          };
+        }
+
+        if (typeof poblarSelectoresIniciales === 'function') {
+          const origPoblar = poblarSelectoresIniciales;
+          poblarSelectoresIniciales = function () {
+            const r = origPoblar.apply(this, arguments);
+            traducirSelectores();
+            return r;
+          };
+        }
+
+        if (typeof actualizarSelectorCiudad === 'function') {
+          const origCiudad = actualizarSelectorCiudad;
+          actualizarSelectorCiudad = function () {
+            const r = origCiudad.apply(this, arguments);
+            traducirSelectores();
+            return r;
+          };
+        }
+
+        if (typeof renderizarTodo === 'function') {
+          const origRender = renderizarTodo;
+          renderizarTodo = function () {
+            const r = origRender.apply(this, arguments);
+            traducirTextosDinamicos();
+            return r;
+          };
+        }
+
+        if (typeof mostrarError === 'function') {
+          const origError = mostrarError;
+          mostrarError = function () {
+            const r = origError.apply(this, arguments);
+            traducirTextosDinamicos();
+            return r;
+          };
+        }
+
+        if (typeof renderizarInputsMesesModal === 'function') {
+          const origInputsModal = renderizarInputsMesesModal;
+          renderizarInputsMesesModal = function () {
+            const r = origInputsModal.apply(this, arguments);
+            traducirModalDinamico();
+            return r;
+          };
+        }
+
+        if (typeof actualizarTotalesModal === 'function') {
+          const origTotalesModal = actualizarTotalesModal;
+          actualizarTotalesModal = function () {
+            const r = origTotalesModal.apply(this, arguments);
+            traducirModalDinamico();
+            return r;
+          };
+        }
+
+        const btnIdioma = document.getElementById('btnIdioma');
+        if (btnIdioma) {
+          btnIdioma.addEventListener('click', () => {
+            idiomaActual = idiomaActual === 'es' ? 'en' : 'es';
+            aplicarIdiomaGeneral();
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
