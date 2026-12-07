@@ -269,10 +269,10 @@ function leerVentas_() {
     serial: indiceCol_(headers, 'Serial Number'),
     vendedor: indiceCol_(headers, 'Vendor'),
     status: indiceCol_(headers, 'Status'),
-    modelo: indiceCol_(headers, 'Linea', false),
-    especialidad: indiceCol_(headers, 'Especialidad') >= 0
-      ? indiceCol_(headers, 'Especialidad')
-      : indiceCol_(headers, 'Linea', true),
+    modelo: indiceCol_(headers, 'Linea', false) >= 0 ? indiceCol_(headers, 'Linea', false) : 12, // Columna M (1ª Linea)
+    especialidad: headers.length > 35 && normalizar_(headers[35]) === 'linea'
+      ? 35 // Columna AJ exacta ('Linea' de Especialidad: GI, CV, OB...)
+      : (indiceCol_(headers, 'Especialidad') >= 0 ? indiceCol_(headers, 'Especialidad') : indiceCol_(headers, 'Linea', true)),
     categoria: indiceCol_(headers, 'Category'),
     baseImp: indiceCol_(headers, 'BASE IMPONIBLE') >= 0 ? indiceCol_(headers, 'BASE IMPONIBLE') : 17,
     precioIva: indiceCol_(headers, 'PRECIO CON IVA'),
@@ -451,9 +451,9 @@ function leerDeCache_(clave) {
 
 function limpiarCache() {
   const cache = CacheService.getScriptCache();
-  const partes = parseInt(cache.get('ventas2026_v8_partes'), 10) || 0;
-  const claves = ['ventas2026_v8_partes'];
-  for (let i = 0; i < partes; i++) claves.push('ventas2026_v8_' + i);
+  const partes = parseInt(cache.get('ventas2026_v9_partes'), 10) || 0;
+  const claves = ['ventas2026_v9_partes'];
+  for (let i = 0; i < partes; i++) claves.push('ventas2026_v9_' + i);
   cache.removeAll(claves);
   return { ok: true };
 }
@@ -463,12 +463,12 @@ function getDashboardData(forzarRecarga) {
   try {
     let ventas = null;
     if (!forzarRecarga) {
-      const enCache = leerDeCache_('ventas2026_v8');
+      const enCache = leerDeCache_('ventas2026_v9');
       if (enCache) ventas = JSON.parse(enCache);
     }
     if (!ventas) {
       ventas = leerVentas_();
-      try { guardarEnCache_('ventas2026_v8', JSON.stringify(ventas)); } catch (e) {}
+      try { guardarEnCache_('ventas2026_v9', JSON.stringify(ventas)); } catch (e) {}
     }
 
     const metas = getMetas();
@@ -1035,17 +1035,19 @@ function obtenerDatosPlanificacion_() {
     }
   } catch (e) {}
 
-  // 3. Leer inventario físico por modelo desde 'Stock_Equipos' si existe
+  // 3. Leer inventario físico por Modelo + Especialidad (Columna AJ) desde 'Stock_Equipos'
   try {
     const shStock = ss.getSheetByName(CFG.HOJA_STOCK_EQUIPOS);
     if (shStock && shStock.getLastRow() >= 2) {
       const filasSt = shStock.getRange(2, 1, shStock.getLastRow() - 1, 4).getValues();
       filasSt.forEach(function(f) {
-        const claveMod = String(f[0] || '').trim().toUpperCase();
-        if (!claveMod) return;
-        salida.inventario.modelos[claveMod] = {
-          modelo: String(f[0] || '').trim(),
-          linea: String(f[1] || '').trim(),
+        const nomMod = String(f[0] || '').trim();
+        if (!nomMod) return;
+        const nomLin = String(f[1] || 'OTHERS').trim().toUpperCase() || 'OTHERS';
+        const claveCompuesta = nomMod.toUpperCase() + '||' + nomLin;
+        salida.inventario.modelos[claveCompuesta] = {
+          modelo: nomMod,
+          linea: nomLin,
           stock: Math.max(0, Math.round(aNumero_(f[2]))),
           transito: Math.max(0, Math.round(aNumero_(f[3])))
         };
@@ -1196,11 +1198,12 @@ function guardarInventarioModelos(payload) {
     payload.modelos.forEach(function(item) {
       const mod = String((item && item.modelo) || '').trim();
       if (!mod) return;
-      const lin = String((item && item.linea) || '').trim();
+      const lin = String((item && item.linea) || 'OTHERS').trim().toUpperCase() || 'OTHERS';
       const st = Math.max(0, Math.round(aNumero_(item && item.stock)));
       const tr = Math.max(0, Math.round(aNumero_(item && item.transito)));
+      const claveCompuesta = mod.toUpperCase() + '||' + lin;
       filas.push([mod, lin, st, tr, ahora]);
-      mapaDevuelto[mod.toUpperCase()] = { modelo: mod, linea: lin, stock: st, transito: tr };
+      mapaDevuelto[claveCompuesta] = { modelo: mod, linea: lin, stock: st, transito: tr };
     });
 
     if (filas.length > 0) {
