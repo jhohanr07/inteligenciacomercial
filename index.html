@@ -52,6 +52,23 @@
   <!-- CABECERA EJECUTIVA + BARRA GLOBAL DE FILTROS -->
   <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
     <div class="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
+      <!-- BARRA SUPERIOR DE PESTAÑAS DE NAVEGACIÓN (MULTIAÑO SIN AÑOS FIJOS) -->
+      <div class="mb-3 flex flex-wrap items-center justify-center border-b border-slate-100 pb-2.5">
+        <nav id="navSuiteTabs" class="inline-flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-100 p-1.5 ring-1 ring-inset ring-slate-200/80">
+          <button type="button" data-suite-tab="comercial"
+            class="suite-tab-btn rounded-xl bg-slate-900 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-all">
+            📊 <span id="lblTabComercial">Panel Comercial</span>
+          </button>
+          <button type="button" data-suite-tab="proyeccion"
+            class="suite-tab-btn rounded-xl px-4 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+            🚀 <span id="lblTabProyeccion">Proyección de Ventas</span>
+          </button>
+          <button type="button" data-suite-tab="compras"
+            class="suite-tab-btn rounded-xl px-4 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+            📦 <span id="lblTabCompras">Plan de Compras</span>
+          </button>
+        </nav>
+      </div>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
@@ -422,6 +439,313 @@
       </div>
     </section>
   </main>
+
+  <!-- ====================================================================== -->
+  <!-- PESTAÑA 2: PROYECCIÓN DE VENTAS MULTIAÑO (ESTACIONALIDAD + EVENTOS)    -->
+  <!-- ====================================================================== -->
+  <section id="vistaSuiteProyeccion" class="mx-auto hidden max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
+    <!-- Barra de Control Multiaño -->
+    <div class="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex flex-wrap items-end gap-3">
+        <div>
+          <label id="lblProyPeriodo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Ciclo a Proyectar</label>
+          <select id="selAnioBaseProy" class="mt-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-900"></select>
+        </div>
+        <div>
+          <label id="lblProyUnidad" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Unidad de Análisis</label>
+          <select id="selUnidadProy" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800">
+            <option value="usd" selected>Dólares USD (Base Imponible - Col. R)</option>
+            <option value="unid">Unidades de Equipos (Device)</option>
+          </select>
+        </div>
+        <div>
+          <label id="lblProyBaseInd" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Curva Estacional</label>
+          <select id="selModoIndiceProy" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800">
+            <option value="incluye_base" selected>Histórico Completo (hasta Año Base)</option>
+            <option value="solo_cerrados">Solo Años Previos Cerrados</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="msgEstadoGuardarProy" class="text-xs font-semibold text-emerald-700"></span>
+        <button id="btnRestaurarProyHoja" type="button"
+          class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+          Restaurar desde Hoja
+        </button>
+        <button id="btnGuardarProySheets" type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
+          💾 Guardar Escenarios y Eventos
+        </button>
+      </div>
+    </div>
+
+    <!-- 4 KPIs de Escenarios -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <!-- Base Cierre Estacional -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span id="lblKpiBaseTitulo" class="text-xs font-bold uppercase tracking-wider text-slate-500">Base Cierre Estacional</span>
+          <span id="badgeAnioBaseProy" class="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700">Año Base</span>
+        </div>
+        <div id="valKpiBaseProy" class="mt-2 text-2xl font-extrabold text-slate-900">$0</div>
+        <p id="detKpiBaseProy" class="mt-1 text-xs text-slate-500">Calculando corte estacional...</p>
+        <div class="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+          <span>Base manual (opc.):</span>
+          <input id="inpBaseManualProy" type="number" step="1000" min="0" placeholder="Automática"
+            class="w-28 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-right text-[11px] font-bold text-slate-800" />
+        </div>
+      </div>
+
+      <!-- Escenario Pesimista -->
+      <div class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span id="lblEscPesTitulo" class="text-xs font-bold uppercase tracking-wider text-rose-700">Escenario Pesimista</span>
+          <div class="flex items-center gap-0.5 rounded-lg bg-rose-50 px-2 py-0.5 text-xs font-extrabold text-rose-700">
+            <input id="inpSuiteTasaPes" type="number" step="1" value="15" class="w-12 bg-transparent text-right focus:outline-none" />
+            <span>%</span>
+          </div>
+        </div>
+        <div id="valKpiPesProy" class="mt-2 text-2xl font-extrabold text-rose-700">$0</div>
+        <p id="subKpiPesProy" class="mt-1 text-xs text-slate-500">Sin eventos: $0</p>
+        <p id="promKpiPesProy" class="mt-2 text-xs font-semibold text-slate-600">Promedio mensual: $0</p>
+      </div>
+
+      <!-- Escenario Realista -->
+      <div class="relative rounded-2xl border-2 border-blue-600 bg-white p-5 shadow-md">
+        <span id="badgeMetaSugeridaProy" class="absolute -top-2.5 right-4 rounded-full bg-blue-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">Meta Sugerida</span>
+        <div class="mt-0.5 flex items-center justify-between">
+          <span id="lblEscRealTitulo" class="text-xs font-bold uppercase tracking-wider text-blue-700">Escenario Realista</span>
+          <div class="flex items-center gap-0.5 rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-extrabold text-blue-700">
+            <input id="inpSuiteTasaReal" type="number" step="1" value="25" class="w-12 bg-transparent text-right focus:outline-none" />
+            <span>%</span>
+          </div>
+        </div>
+        <div id="valKpiRealProy" class="mt-2 text-2xl font-extrabold text-blue-700">$0</div>
+        <p id="subKpiRealProy" class="mt-1 text-xs text-slate-500">Sin eventos: $0</p>
+        <p id="promKpiRealProy" class="mt-2 text-xs font-semibold text-blue-700">Promedio mensual: $0</p>
+      </div>
+
+      <!-- Escenario Optimista -->
+      <div class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span id="lblEscOptTitulo" class="text-xs font-bold uppercase tracking-wider text-emerald-700">Escenario Optimista</span>
+          <div class="flex items-center gap-0.5 rounded-lg bg-emerald-50 px-2 py-0.5 text-xs font-extrabold text-emerald-700">
+            <input id="inpSuiteTasaOpt" type="number" step="1" value="40" class="w-12 bg-transparent text-right focus:outline-none" />
+            <span>%</span>
+          </div>
+        </div>
+        <div id="valKpiOptProy" class="mt-2 text-2xl font-extrabold text-emerald-700">$0</div>
+        <p id="subKpiOptProy" class="mt-1 text-xs text-slate-500">Sin eventos: $0</p>
+        <p id="promKpiOptProy" class="mt-2 text-xs font-semibold text-slate-600">Promedio mensual: $0</p>
+      </div>
+    </div>
+
+    <!-- Calendario Interactivo de Eventos Comerciales -->
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="titSimuladorEventos" class="text-sm font-bold text-slate-900">📅 Calendario de Eventos Comerciales (Congresos, Llegada de Equipos, Jornadas)</h2>
+          <p id="subSimuladorEventos" class="text-xs text-slate-500">Edita el nombre del evento, el <strong>+% de impulso</strong> o el <strong>+Adicional fijo</strong> de cada mes para ajustar la proyección en tiempo real</p>
+        </div>
+        <button id="btnLimpiarEventosProy" type="button"
+          class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+          Limpiar Eventos (0%)
+        </button>
+      </div>
+      <div id="gridEventosSuite" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12"></div>
+    </div>
+
+    <!-- 2 Gráficos Estacionales -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
+        <div class="mb-3 flex items-start justify-between">
+          <div>
+            <h2 id="titChartIndiceProy" class="text-sm font-bold text-slate-900">Índice de Estacionalidad Histórica</h2>
+            <p id="subChartIndiceProy" class="text-xs text-slate-500">Rojo: Valle Mínimo · Verde: Pico Estacional · Azul: Mes Regular</p>
+          </div>
+          <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">Σ = 12.00</span>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartSuiteIndices"></canvas>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
+        <div class="mb-3 flex items-start justify-between">
+          <div>
+            <h2 id="titChartCurvasProy" class="text-sm font-bold text-slate-900">Curvas Estacionales de Proyección vs. Venta Real</h2>
+            <p id="subChartCurvasProy" class="text-xs text-slate-500">Comparativa mensual de escenarios Pesimista, Realista, Optimista y avance real</p>
+          </div>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartSuiteCurvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Matriz Mensual Completa -->
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="titTablaMatrizProy" class="text-sm font-bold text-slate-900">Matriz Mensual Estacional de Historial y Metas Proyectadas</h2>
+          <p class="text-xs text-slate-500">Desglose completo de años base, promedio, índice estacional, eventos, 3 escenarios y venta real registrada</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto scroll-fino">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-200 bg-slate-900 text-[11px] font-bold uppercase text-white">
+            <tr id="theadSuiteMatrizProy"></tr>
+          </thead>
+          <tbody id="tbodySuiteMatrizProy" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- PESTAÑA 3: PLAN DE COMPRAS DE EQUIPOS POR MODELO MULTIAÑO              -->
+  <!-- ====================================================================== -->
+  <section id="vistaSuiteCompras" class="mx-auto hidden max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
+    <!-- Barra de Parámetros de Abastecimiento -->
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
+        <div>
+          <label id="lblCompCiclo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Ciclo de Compra</label>
+          <select id="selAnioBaseCompras" class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-900"></select>
+        </div>
+
+        <div>
+          <label id="lblCompEscenario" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Escenario Demanda</label>
+          <select id="selEscenarioComprasSuite" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900">
+            <option value="pes">Escenario Pesimista</option>
+            <option value="real" selected>Escenario Realista (Meta)</option>
+            <option value="opt">Escenario Optimista</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="lblCompLinea" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Especialidad / Línea</label>
+          <select id="selLineaComprasSuite" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"></select>
+        </div>
+
+        <div>
+          <label id="lblCompMixBase" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Criterio Mix Modelos</label>
+          <select id="selMixBaseCompras" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+            <option value="base" selected>Ventas del Año Base</option>
+            <option value="2anios">Promedio Últimos 2 Años</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="lblCompSeguridad" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Stock Seguridad (%)</label>
+          <div class="mt-1 flex items-center rounded-lg border border-slate-300 bg-amber-50/70 px-2.5 py-1.5">
+            <input id="inpSeguridadCompras" type="number" min="0" max="100" step="5" value="10"
+              class="w-full bg-transparent text-xs font-extrabold text-slate-900 focus:outline-none" />
+            <span class="text-xs font-bold text-amber-800">%</span>
+          </div>
+        </div>
+
+        <div>
+          <label id="lblCompLeadTime" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Tránsito / Lead Time</label>
+          <select id="selLeadTimeCompras" class="mt-1 w-full rounded-lg border border-slate-300 bg-amber-50/70 px-2.5 py-1.5 text-xs font-bold text-slate-900">
+            <option value="0">0 meses (Compra local)</option>
+            <option value="1">1 mes antes</option>
+            <option value="2" selected>2 meses antes (Estándar)</option>
+            <option value="3">3 meses antes (Marítimo)</option>
+            <option value="4">4 meses antes (Fábrica+Mar)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <div class="flex items-center gap-2">
+          <input id="inpBuscarModeloCompras" type="text" placeholder="🔍 Buscar modelo (ej. DP-50, N6S...)"
+            class="w-64 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="msgEstadoGuardarStock" class="text-xs font-semibold text-emerald-700"></span>
+          <button id="btnExportarComprasCSV" type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            📥 Exportar CSV
+          </button>
+          <button id="btnGuardarStockSheets" type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700">
+            💾 Guardar Stock en Sheets
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 KPIs de Compras -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <span id="lblKpiDemandaEq" class="text-xs font-bold uppercase text-slate-500">Demanda Proyectada Equipos</span>
+        <div id="valKpiDemandaEq" class="mt-2 text-2xl font-extrabold text-slate-900">0 eq.</div>
+        <p id="subKpiDemandaEq" class="mt-1 text-xs text-slate-500">Unidades estimadas a facturar</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <span id="lblKpiStockDisp" class="text-xs font-bold uppercase text-slate-500">Inventario Disponible</span>
+        <div id="valKpiStockDisp" class="mt-2 text-2xl font-extrabold text-emerald-700">0 eq.</div>
+        <p id="subKpiStockDisp" class="mt-1 text-xs text-slate-500">En almacén + unidades en tránsito</p>
+      </div>
+
+      <div class="rounded-2xl border-2 border-indigo-600 bg-white p-5 shadow-md">
+        <div class="flex items-center justify-between">
+          <span id="lblKpiComprarNeto" class="text-xs font-bold uppercase text-indigo-700">Unidades Netas a Comprar</span>
+          <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">Orden Fábrica</span>
+        </div>
+        <div id="valKpiComprarNeto" class="mt-2 text-2xl font-extrabold text-indigo-700">0 eq.</div>
+        <p id="subKpiComprarNeto" class="mt-1 text-xs text-slate-500">Valor comercial est.: $0</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <span id="lblKpiMesPicoPO" class="text-xs font-bold uppercase text-slate-500">Mes Pico para Emitir Orden</span>
+        <div id="valKpiMesPicoPO" class="mt-2 text-2xl font-extrabold text-amber-600">-</div>
+        <p id="subKpiMesPicoPO" class="mt-1 text-xs text-slate-500">Adelantado según Lead Time</p>
+      </div>
+    </div>
+
+    <!-- 2 Gráficos de Compras -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6">
+        <h2 id="titChartModelosComp" class="text-sm font-bold text-slate-900">Top 15 Modelos: Unidades a Comprar vs. Disponible</h2>
+        <p class="mb-3 text-xs text-slate-500">Basado en el historial real por modelo (<code class="text-slate-700">Device</code>) en la hoja <code class="text-slate-700">Sales</code></p>
+        <div class="relative h-80">
+          <canvas id="chartSuiteModelosCompra"></canvas>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6">
+        <h2 id="titChartCalendarioComp" class="text-sm font-bold text-slate-900">Calendario Logístico: Emisión de Orden (PO) vs. Venta</h2>
+        <p class="mb-3 text-xs text-slate-500">Las barras moradas muestran cuándo pedir a fábrica para cubrir a tiempo los picos estacionales</p>
+        <div class="relative h-80">
+          <canvas id="chartSuiteCalendarioCompra"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla Maestra de Compras por Modelo -->
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="titTablaMaestraComp" class="text-sm font-bold text-slate-900">Plan Maestro de Compras por Modelo de Equipo</h2>
+          <p class="text-xs text-slate-500">💡 Edita las casillas amarillas de <strong>Stock Almacén</strong> y <strong>En Tránsito</strong> y pulsa "Guardar Stock en Sheets" para conservar tu inventario</p>
+        </div>
+        <span id="badgeConteoModelosComp" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">0 modelos</span>
+      </div>
+      <div class="overflow-x-auto scroll-fino">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+            <tr id="theadSuiteCompras"></tr>
+          </thead>
+          <tbody id="tbodySuiteCompras" class="divide-y divide-slate-100"></tbody>
+          <tfoot id="tfootSuiteCompras" class="border-t-2 border-slate-200 bg-slate-900 font-bold text-white"></tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
 
   <!-- MODAL INTERACTIVO DE GESTIÓN DE METAS POR VENDEDOR -->
   <div id="modalMetas" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
@@ -3057,6 +3381,1191 @@
           btnIdioma.addEventListener('click', () => {
             idiomaActual = idiomaActual === 'es' ? 'en' : 'es';
             aplicarIdiomaGeneral();
+          });
+        }
+      });
+    })();
+  </script>
+
+  <!-- ====================================================================== -->
+  <!-- MÓDULO INDEPENDIENTE: PROYECCIÓN DE VENTAS Y PLAN DE COMPRAS MULTIAÑO  -->
+  <!-- No altera ni modifica ninguna función ni vista del Panel Comercial     -->
+  <!-- ====================================================================== -->
+  <script>
+    (function () {
+      const MESES_ES_SUITE = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      const MESES_EN_SUITE = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      const SUITE = {
+        tabActiva: 'comercial',
+        planificacionServidor: null,
+        anioBase: null,
+        unidadProy: 'usd',
+        modoIndice: 'incluye_base',
+        configsSesion: {}, // clave: `${anioProy}_${unidad}` -> { tasas:[15,25,40], baseManual:null, eventos:[...] }
+        inventario: {
+          stockSeguridadPct: 10,
+          leadTimeMeses: 2,
+          modelos: {} // clave: MODELO_UPPER -> { stock: 0, transito: 0 }
+        },
+        charts: {},
+        ultimoPlanComprasCSV: []
+      };
+
+      const esInglesActivo = () => document.documentElement.lang === 'en';
+      const mesesActivos = () => esInglesActivo() ? MESES_EN_SUITE : MESES_ES_SUITE;
+
+      function fmtValorSuite(n, unidad) {
+        const val = Math.round(Number(n) || 0);
+        if (unidad === 'unid') return val.toLocaleString('en-US') + (esInglesActivo() ? ' u.' : ' eq.');
+        return '$' + val.toLocaleString('en-US');
+      }
+
+      function fmtCompactoSuite(n, unidad) {
+        const num = Number(n) || 0;
+        const abs = Math.abs(num);
+        if (unidad === 'unid') return Math.round(num).toLocaleString('en-US');
+        if (abs >= 1e6) return '$' + (num / 1e6).toFixed(2) + 'M';
+        if (abs >= 1e3) return '$' + (num / 1e3).toFixed(0) + 'k';
+        return '$' + Math.round(num).toLocaleString('en-US');
+      }
+
+      function escaparSuite(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function crearEventosVacios() {
+        return Array.from({ length: 12 }, () => ({ nombre: '', pct: 0, fijo: 0 }));
+      }
+
+      /* ---------------- NAVEGACIÓN ENTRE LAS 3 PESTAÑAS ------------------ */
+      function cambiarPestanaSuite(destino) {
+        SUITE.tabActiva = destino;
+        const botones = document.querySelectorAll('.suite-tab-btn');
+        botones.forEach(b => {
+          const activo = b.dataset.suiteTab === destino;
+          b.className = activo
+            ? 'suite-tab-btn rounded-xl bg-slate-900 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-all'
+            : 'suite-tab-btn rounded-xl px-4 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+        });
+
+        // Referencias del Panel Comercial original (sin alterar su código interno)
+        const mainComercial = document.querySelector('main');
+        const filaFiltros = document.getElementById('fAnio') ? document.getElementById('fAnio').closest('.grid') : null;
+        const cajaCriterio = document.getElementById('selMetrica') ? document.getElementById('selMetrica').parentElement : null;
+        const btnReset = document.getElementById('btnResetFiltros');
+        const btnMetas = document.getElementById('btnAbrirModal');
+        const badgeMeta = document.getElementById('badgeMetaGlobal') ? document.getElementById('badgeMetaGlobal').parentElement : null;
+
+        const esComercial = destino === 'comercial';
+        if (mainComercial) mainComercial.classList.toggle('hidden', !esComercial);
+        if (filaFiltros) filaFiltros.classList.toggle('hidden', !esComercial);
+        if (cajaCriterio) cajaCriterio.classList.toggle('hidden', !esComercial);
+        if (btnReset) btnReset.classList.toggle('hidden', !esComercial);
+        if (btnMetas) btnMetas.classList.toggle('hidden', !esComercial);
+        if (badgeMeta) badgeMeta.classList.toggle('hidden', !esComercial);
+
+        document.getElementById('vistaSuiteProyeccion').classList.toggle('hidden', destino !== 'proyeccion');
+        document.getElementById('vistaSuiteCompras').classList.toggle('hidden', destino !== 'compras');
+
+        if (esComercial && window.APP && APP.charts) {
+          Object.values(APP.charts).forEach(ch => { if (ch && typeof ch.resize === 'function') ch.resize(); });
+        } else if (destino === 'proyeccion') {
+          renderizarVistaProyeccion();
+        } else if (destino === 'compras') {
+          renderizarVistaCompras();
+        }
+      }
+
+      /* ----------- DETECCIÓN DINÁMICA DE AÑOS (100% MULTIAÑO) ------------ */
+      function obtenerAniosVentas() {
+        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+        const setAnios = new Set();
+        ventas.forEach(v => {
+          const y = Number(v.y);
+          if (y >= 2000 && y <= 2100) setAnios.add(y);
+        });
+        const lista = Array.from(setAnios).sort((a, b) => a - b);
+        return lista.length ? lista : [new Date().getFullYear()];
+      }
+
+      function inicializarSelectoresAniosSuite() {
+        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+        const anios = obtenerAniosVentas();
+        const maxY = anios[anios.length - 1];
+
+        // Contamos cuántos meses con venta tiene el último año para elegir el Año Base óptimo
+        const mesesActivosMaxY = new Set(ventas.filter(v => v.y === maxY && v.vb > 0).map(v => v.m)).size;
+        let anioBaseSugerido = maxY;
+        if (mesesActivosMaxY > 0 && mesesActivosMaxY < 6 && anios.includes(maxY - 1)) {
+          anioBaseSugerido = maxY - 1;
+        }
+
+        if (!SUITE.anioBase || !anios.includes(SUITE.anioBase)) {
+          SUITE.anioBase = anioBaseSugerido;
+        }
+
+        // Opciones: todos los años en Sales (orden descendente) + posibilidad de simular 1 año adelante
+        const opcionesAnioBase = anios.slice().sort((a, b) => b - a);
+        const en = esInglesActivo();
+
+        const htmlOpciones = opcionesAnioBase.map(yb => {
+          const yp = yb + 1;
+          const txt = en ? `Base ${yb} ➔ Forecast ${yp}` : `Base ${yb} ➔ Proyectar ${yp}`;
+          return `<option value="${yb}">${txt}</option>`;
+        }).join('');
+
+        ['selAnioBaseProy', 'selAnioBaseCompras'].forEach(id => {
+          const sel = document.getElementById(id);
+          if (!sel) return;
+          sel.innerHTML = htmlOpciones;
+          sel.value = String(SUITE.anioBase);
+        });
+
+        // Poblar especialidades dinámicas en Plan de Compras
+        const selLin = document.getElementById('selLineaComprasSuite');
+        if (selLin) {
+          const prev = selLin.value || 'ALL';
+          const lineas = Array.from(new Set(ventas.filter(v => v.dev !== 0).map(v => v.lin).filter(Boolean))).sort();
+          selLin.innerHTML = `<option value="ALL">${en ? 'All specialties' : 'Todas las especialidades'}</option>` +
+            lineas.map(l => `<option value="${escaparSuite(l)}">${escaparSuite(l)}</option>`).join('');
+          if (lineas.includes(prev)) selLin.value = prev;
+        }
+      }
+
+      /* ----------- CONFIGURACIÓN DE ESCENARIOS Y EVENTOS POR AÑO --------- */
+      function obtenerConfigProyeccion(anioProy, unidad) {
+        const clave = `${anioProy}_${unidad}`;
+        if (SUITE.configsSesion[clave]) return SUITE.configsSesion[clave];
+
+        const srv = SUITE.planificacionServidor;
+        if (srv && srv.proyeccionesGuardadas && srv.proyeccionesGuardadas[clave]) {
+          const g = srv.proyeccionesGuardadas[clave];
+          SUITE.configsSesion[clave] = {
+            tasas: Array.isArray(g.tasas) && g.tasas.length === 3 ? g.tasas.slice() : [15, 25, 40],
+            baseManual: g.baseManual != null ? g.baseManual : null,
+            eventos: Array.isArray(g.eventos) && g.eventos.length === 12
+              ? JSON.parse(JSON.stringify(g.eventos))
+              : crearEventosVacios()
+          };
+          return SUITE.configsSesion[clave];
+        }
+
+        // Si no hay config específica de ese año, hereda los parámetros de la hoja 'Estacionalidad'
+        if (srv && srv.desdeEstacionalidad && srv.desdeEstacionalidad[unidad]) {
+          const est = srv.desdeEstacionalidad[unidad];
+          SUITE.configsSesion[clave] = {
+            tasas: Array.isArray(est.tasas) && est.tasas.length === 3 ? est.tasas.slice() : [15, 25, 40],
+            baseManual: null,
+            eventos: Array.isArray(est.eventos) && est.eventos.length === 12
+              ? JSON.parse(JSON.stringify(est.eventos))
+              : crearEventosVacios()
+          };
+          return SUITE.configsSesion[clave];
+        }
+
+        SUITE.configsSesion[clave] = {
+          tasas: [15, 25, 40],
+          baseManual: null,
+          eventos: crearEventosVacios()
+        };
+        return SUITE.configsSesion[clave];
+      }
+
+      function cargarInventarioDesdeServidor() {
+        const srv = SUITE.planificacionServidor;
+        if (!srv || !srv.inventario) return;
+        SUITE.inventario.stockSeguridadPct = srv.inventario.stockSeguridadPct != null ? Number(srv.inventario.stockSeguridadPct) : 10;
+        SUITE.inventario.leadTimeMeses = srv.inventario.leadTimeMeses != null ? Number(srv.inventario.leadTimeMeses) : 2;
+        SUITE.inventario.modelos = JSON.parse(JSON.stringify(srv.inventario.modelos || {}));
+
+        const inpSeg = document.getElementById('inpSeguridadCompras');
+        const selLT = document.getElementById('selLeadTimeCompras');
+        if (inpSeg) inpSeg.value = SUITE.inventario.stockSeguridadPct;
+        if (selLT) selLT.value = String(SUITE.inventario.leadTimeMeses);
+      }
+
+      /* ----------- MOTOR MATEMÁTICO DE ESTACIONALIDAD MULTIAÑO ----------- */
+      function calcularModeloEstacional(anioBase, unidad, modoIndice) {
+        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+        const anioProy = anioBase + 1;
+        const porAnio = {};
+
+        ventas.forEach(v => {
+          const y = Number(v.y);
+          const m = Number(v.m);
+          if (!y || m < 1 || m > 12) return;
+          if (!porAnio[y]) porAnio[y] = new Array(12).fill(0);
+          porAnio[y][m - 1] += unidad === 'unid' ? (Number(v.dev) || 0) : (Number(v.vb) || 0);
+        });
+
+        const todosAnios = Object.keys(porAnio).map(Number).sort((a, b) => a - b);
+        let aniosIndice = [];
+
+        if (modoIndice === 'solo_cerrados') {
+          aniosIndice = todosAnios.filter(y => {
+            if (y >= anioBase) return false;
+            const mesesConDato = porAnio[y].filter(val => val > 0).length;
+            return mesesConDato >= 6;
+          });
+        }
+        if (!aniosIndice.length) {
+          aniosIndice = todosAnios.filter(y => y <= anioBase);
+        }
+        if (!aniosIndice.length) {
+          aniosIndice = [anioBase];
+        }
+
+        const promedioMes = new Array(12).fill(0);
+        for (let m = 0; m < 12; m++) {
+          let suma = 0;
+          aniosIndice.forEach(y => { suma += (porAnio[y] ? porAnio[y][m] : 0); });
+          promedioMes[m] = suma / aniosIndice.length;
+        }
+
+        const promGeneral = promedioMes.reduce((a, b) => a + b, 0) / 12;
+        const indices = promedioMes.map(p => promGeneral > 0 ? (p / promGeneral) : 1);
+
+        // Detectar último mes con ventas en Año Base para desestacionalizar el cierre
+        const serieAnioBase = porAnio[anioBase] || new Array(12).fill(0);
+        let ultimoMesCorte = 0;
+        serieAnioBase.forEach((val, idx) => { if (val > 0) ultimoMesCorte = idx + 1; });
+        if (ultimoMesCorte === 0) ultimoMesCorte = 12;
+
+        const ventasCorteBase = serieAnioBase.slice(0, ultimoMesCorte).reduce((a, b) => a + b, 0);
+        const sumaIndicesCorte = indices.slice(0, ultimoMesCorte).reduce((a, b) => a + b, 0);
+        const cierreAutoBase = sumaIndicesCorte > 0
+          ? Math.round((ventasCorteBase / sumaIndicesCorte) * 12)
+          : Math.round(ventasCorteBase);
+
+        const cfg = obtenerConfigProyeccion(anioProy, unidad);
+        const cierreEfectivo = (cfg.baseManual != null && cfg.baseManual > 0)
+          ? Math.round(Number(cfg.baseManual))
+          : cierreAutoBase;
+
+        const armarEscenario = (tasaPct) => {
+          const baseSinEventos = Math.round(cierreEfectivo * (1 + (Number(tasaPct) || 0) / 100));
+          const promMensualBase = baseSinEventos / 12;
+          const meses = indices.map((ind, i) => {
+            const ev = cfg.eventos[i] || { pct: 0, fijo: 0 };
+            const factorEv = 1 + ((Number(ev.pct) || 0) / 100);
+            const fijoEv = Number(ev.fijo) || 0;
+            return Math.max(0, Math.round((promMensualBase * ind * factorEv) + fijoEv));
+          });
+          const total = meses.reduce((a, b) => a + b, 0);
+          return { tasaPct, baseSinEventos, promMensualBase, meses, total };
+        };
+
+        return {
+          anioBase,
+          anioProy,
+          unidad,
+          porAnio,
+          aniosIndice,
+          promedioMes,
+          promGeneral,
+          indices,
+          ultimoMesCorte,
+          ventasCorteBase,
+          sumaIndicesCorte,
+          cierreAutoBase,
+          cierreEfectivo,
+          cfg,
+          escenarios: {
+            pes: armarEscenario(cfg.tasas[0]),
+            real: armarEscenario(cfg.tasas[1]),
+            opt: armarEscenario(cfg.tasas[2])
+          },
+          ventaRealProy: (porAnio[anioProy] || new Array(12).fill(0)).map(x => Math.round(x))
+        };
+      }
+
+      /* ----------- RENDERIZADO PESTAÑA 2: PROYECCIÓN DE VENTAS ----------- */
+      function construirTarjetasEventosSuite(modelo) {
+        const cont = document.getElementById('gridEventosSuite');
+        if (!cont) return;
+        const M = mesesActivos();
+        const en = esInglesActivo();
+        const pasoFijo = modelo.unidad === 'unid' ? 1 : 5000;
+
+        cont.innerHTML = M.map((mesNom, i) => {
+          const ev = modelo.cfg.eventos[i] || { nombre: '', pct: 0, fijo: 0 };
+          return `
+            <div class="rounded-xl border border-amber-200/90 bg-amber-50/50 p-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold uppercase text-slate-700">${mesNom}</span>
+                <span class="text-[10px] font-bold text-slate-400">${en ? 'Idx' : 'Índ'}: ${modelo.indices[i].toFixed(2)}</span>
+              </div>
+              <input type="text" data-suite-ev-nom="${i}" value="${escaparSuite(ev.nombre)}"
+                placeholder="${en ? 'Event name' : 'Sin evento'}"
+                class="mt-1 w-full rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-slate-700" />
+              <div class="mt-1 flex items-center gap-1">
+                <input type="number" step="5" data-suite-ev-pct="${i}" value="${ev.pct}"
+                  title="${en ? '% Impulse' : '% Impulso sobre el mes'}"
+                  class="w-1/2 rounded border border-slate-200 bg-white px-1 py-0.5 text-right text-[10.5px] font-bold text-blue-700" />
+                <span class="text-[10px] font-bold text-slate-500">%</span>
+                <input type="number" step="${pasoFijo}" data-suite-ev-fijo="${i}" value="${ev.fijo}"
+                  title="${en ? '+Fixed bonus' : '+Adicional fijo'}"
+                  class="w-1/2 rounded border border-slate-200 bg-white px-1 py-0.5 text-right text-[10.5px] font-bold text-emerald-700" />
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        cont.querySelectorAll('input').forEach(inp => {
+          inp.addEventListener('input', (e) => {
+            const t = e.target;
+            const cfg = obtenerConfigProyeccion(SUITE.anioBase + 1, SUITE.unidadProy);
+            if (t.dataset.suiteEvNom != null) cfg.eventos[Number(t.dataset.suiteEvNom)].nombre = t.value;
+            if (t.dataset.suiteEvPct != null) cfg.eventos[Number(t.dataset.suiteEvPct)].pct = parseFloat(t.value) || 0;
+            if (t.dataset.suiteEvFijo != null) cfg.eventos[Number(t.dataset.suiteEvFijo)].fijo = parseFloat(t.value) || 0;
+            actualizarNumerosYGraficosProyeccion();
+          });
+        });
+      }
+
+      function montarChartSuite(clave, idCanvas, config) {
+        if (SUITE.charts[clave]) SUITE.charts[clave].destroy();
+        const el = document.getElementById(idCanvas);
+        if (!el) return;
+        SUITE.charts[clave] = new Chart(el.getContext('2d'), config);
+      }
+
+      function renderizarVistaProyeccion() {
+        if (!SUITE.anioBase) inicializarSelectoresAniosSuite();
+        const mod = calcularModeloEstacional(SUITE.anioBase, SUITE.unidadProy, SUITE.modoIndice);
+
+        document.getElementById('inpSuiteTasaPes').value = mod.cfg.tasas[0];
+        document.getElementById('inpSuiteTasaReal').value = mod.cfg.tasas[1];
+        document.getElementById('inpSuiteTasaOpt').value = mod.cfg.tasas[2];
+        document.getElementById('inpBaseManualProy').value = mod.cfg.baseManual != null ? mod.cfg.baseManual : '';
+
+        construirTarjetasEventosSuite(mod);
+        pintarDatosProyeccion(mod);
+      }
+
+      function actualizarNumerosYGraficosProyeccion() {
+        const mod = calcularModeloEstacional(SUITE.anioBase, SUITE.unidadProy, SUITE.modoIndice);
+        pintarDatosProyeccion(mod);
+      }
+
+      function pintarDatosProyeccion(mod) {
+        const en = esInglesActivo();
+        const M = mesesActivos();
+        const U = mod.unidad;
+
+        // KPIs
+        document.getElementById('badgeAnioBaseProy').textContent = `${en ? 'Base' : 'Base'} ${mod.anioBase}`;
+        document.getElementById('valKpiBaseProy').textContent = fmtValorSuite(mod.cierreEfectivo, U);
+        const mesCorteTxt = M[mod.ultimoMesCorte - 1];
+        document.getElementById('detKpiBaseProy').innerHTML = en
+          ? `YTD ${mesCorteTxt} ${mod.anioBase}: <strong>${fmtValorSuite(mod.ventasCorteBase, U)}</strong> ÷ Idx <strong>${mod.sumaIndicesCorte.toFixed(2)}</strong> × 12`
+          : `Corte ${mesCorteTxt} ${mod.anioBase}: <strong>${fmtValorSuite(mod.ventasCorteBase, U)}</strong> ÷ Índ <strong>${mod.sumaIndicesCorte.toFixed(2)}</strong> × 12`;
+
+        const pintarEsc = (prefijo, datos) => {
+          document.getElementById(`valKpi${prefijo}Proy`).textContent = fmtValorSuite(datos.total, U);
+          document.getElementById(`subKpi${prefijo}Proy`).textContent =
+            `${en ? 'Without events' : 'Sin eventos'}: ${fmtValorSuite(datos.baseSinEventos, U)}`;
+          document.getElementById(`promKpi${prefijo}Proy`).textContent =
+            `${en ? 'Monthly avg' : 'Promedio mensual'}: ${fmtValorSuite(datos.total / 12, U)}`;
+        };
+        pintarEsc('Pes', mod.escenarios.pes);
+        pintarEsc('Real', mod.escenarios.real);
+        pintarEsc('Opt', mod.escenarios.opt);
+
+        // Gráfico 1: Índice de Estacionalidad
+        const maxInd = Math.max(...mod.indices);
+        const minInd = Math.min(...mod.indices);
+        const coloresInd = mod.indices.map(v => {
+          if (Math.abs(v - minInd) < 1e-6) return '#b91c1c';
+          if (Math.abs(v - maxInd) < 1e-6) return '#15803d';
+          if (v >= 1.45) return '#16a34a';
+          if (v >= 1.0) return '#eab308';
+          return '#3b82f6';
+        });
+
+        document.getElementById('titChartIndiceProy').textContent = en
+          ? `Seasonal Index (Base: ${mod.aniosIndice.join(' - ')})`
+          : `Índice de Estacionalidad (Base: ${mod.aniosIndice.join(' - ')})`;
+
+        montarChartSuite('indices', 'chartSuiteIndices', {
+          type: 'bar',
+          data: {
+            labels: M,
+            datasets: [{
+              label: en ? 'Seasonal Index' : 'Índice Estacional',
+              data: mod.indices.map(x => Number(x.toFixed(2))),
+              backgroundColor: coloresInd,
+              borderRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: ctx => `${en ? 'Index' : 'Índice'}: ${ctx.raw.toFixed(2)} (${((ctx.raw / 12) * 100).toFixed(1)}%)`
+                }
+              }
+            },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+
+        // Gráfico 2: Curvas de Escenarios vs Venta Real
+        document.getElementById('titChartCurvasProy').textContent = en
+          ? `Monthly Seasonal Forecast ${mod.anioProy} vs. Actual Sales`
+          : `Proyección Mensual Estacional ${mod.anioProy} con Eventos vs. Venta Real`;
+
+        montarChartSuite('curvas', 'chartSuiteCurvas', {
+          type: 'line',
+          data: {
+            labels: M,
+            datasets: [
+              {
+                label: en ? 'Optimistic Scenario' : 'Escenario Optimista',
+                data: mod.escenarios.opt.meses,
+                borderColor: '#10b981',
+                borderWidth: 2.3,
+                borderDash: [4, 3],
+                pointRadius: 3,
+                tension: 0.34
+              },
+              {
+                label: en ? 'Realistic Scenario (Suggested)' : 'Escenario Realista (Meta Sugerida)',
+                data: mod.escenarios.real.meses,
+                borderColor: '#2563eb',
+                backgroundColor: 'rgba(37, 99, 235, 0.11)',
+                fill: true,
+                borderWidth: 3,
+                pointRadius: 4,
+                tension: 0.34
+              },
+              {
+                label: en ? 'Pessimistic Scenario' : 'Escenario Pesimista',
+                data: mod.escenarios.pes.meses,
+                borderColor: '#f43f5e',
+                borderWidth: 2,
+                borderDash: [4, 3],
+                pointRadius: 3,
+                tension: 0.34
+              },
+              {
+                label: `${en ? 'Actual Sales' : 'Venta Real'} ${mod.anioProy}`,
+                data: mod.ventaRealProy,
+                borderColor: '#06b6d4',
+                backgroundColor: '#06b6d4',
+                borderWidth: 2.5,
+                pointRadius: 3.5,
+                tension: 0.2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
+              tooltip: {
+                callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtValorSuite(ctx.raw, U)}` }
+              }
+            },
+            scales: {
+              y: { ticks: { callback: v => fmtCompactoSuite(v, U), font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+
+        // Tabla Matriz 12 meses
+        document.getElementById('theadSuiteMatrizProy').innerHTML =
+          `<th class="px-3 py-2.5">${en ? 'Concept' : 'Concepto'}</th>` +
+          M.map(m => `<th class="px-2 py-2.5 text-right">${m}</th>`).join('') +
+          `<th class="px-3 py-2.5 text-right bg-slate-800">${en ? 'Total / Avg' : 'Total / Prom.'}</th>`;
+
+        const crearFila = (titulo, clase, arr, totalTxt, fnFmt) => `
+          <tr class="${clase}">
+            <td class="px-3 py-2 font-bold whitespace-nowrap">${escaparSuite(titulo)}</td>
+            ${arr.map(v => `<td class="px-2 py-2 text-right">${fnFmt(v)}</td>`).join('')}
+            <td class="px-3 py-2 text-right font-extrabold">${totalTxt}</td>
+          </tr>
+        `;
+
+        let htmlFilas = '';
+        mod.aniosIndice.forEach(y => {
+          const arrY = mod.porAnio[y] || new Array(12).fill(0);
+          const sumY = arrY.reduce((a, b) => a + b, 0);
+          htmlFilas += crearFila(
+            `${en ? 'Historical Sales' : 'Ventas Año'} ${y}`,
+            'text-slate-600 hover:bg-slate-50',
+            arrY,
+            fmtValorSuite(sumY, U),
+            v => fmtValorSuite(v, U)
+          );
+        });
+
+        htmlFilas += crearFila(
+          en ? 'Historical Average' : 'Promedio Base',
+          'bg-slate-50 text-slate-800',
+          mod.promedioMes,
+          fmtValorSuite(mod.promGeneral, U),
+          v => fmtValorSuite(v, U)
+        );
+
+        htmlFilas += crearFila(
+          en ? 'Seasonal Index' : 'Índice Estacional',
+          'bg-slate-100/80 text-slate-900',
+          mod.indices,
+          '12.00',
+          v => `<strong>${v.toFixed(2)}</strong>`
+        );
+
+        const cantEv = mod.cfg.eventos.filter(e => e.nombre || e.pct || e.fijo).length;
+        htmlFilas += crearFila(
+          `${en ? 'Events' : 'Eventos'} ${mod.anioProy}`,
+          'bg-amber-50/60 text-amber-900',
+          mod.cfg.eventos,
+          `${cantEv} ${en ? 'mos' : 'meses'}`,
+          ev => (ev.nombre || ev.pct || ev.fijo)
+            ? `<span class="block text-[10px] leading-tight">${escaparSuite(ev.nombre || (en ? 'Adj.' : 'Ajuste'))} (${ev.pct >= 0 ? '+' : ''}${ev.pct}%)</span>`
+            : '<span class="text-slate-300">-</span>'
+        );
+
+        htmlFilas += crearFila(
+          `${en ? 'Pessimistic' : 'Escenario Pesimista'} (${mod.cfg.tasas[0] >= 0 ? '+' : ''}${mod.cfg.tasas[0]}%)`,
+          'bg-rose-50/40 text-rose-800',
+          mod.escenarios.pes.meses,
+          fmtValorSuite(mod.escenarios.pes.total, U),
+          v => fmtValorSuite(v, U)
+        );
+
+        htmlFilas += crearFila(
+          `${en ? 'Realistic (Suggested)' : 'Escenario Realista (Meta)'} (${mod.cfg.tasas[1] >= 0 ? '+' : ''}${mod.cfg.tasas[1]}%)`,
+          'bg-blue-50/80 text-blue-900 font-semibold',
+          mod.escenarios.real.meses,
+          fmtValorSuite(mod.escenarios.real.total, U),
+          v => fmtValorSuite(v, U)
+        );
+
+        htmlFilas += crearFila(
+          `${en ? 'Optimistic' : 'Escenario Optimista'} (${mod.cfg.tasas[2] >= 0 ? '+' : ''}${mod.cfg.tasas[2]}%)`,
+          'bg-emerald-50/40 text-emerald-800',
+          mod.escenarios.opt.meses,
+          fmtValorSuite(mod.escenarios.opt.total, U),
+          v => fmtValorSuite(v, U)
+        );
+
+        const totRealProy = mod.ventaRealProy.reduce((a, b) => a + b, 0);
+        htmlFilas += crearFila(
+          `${en ? 'Actual Sales' : 'Venta Real'} ${mod.anioProy}`,
+          'bg-cyan-50/70 text-cyan-900',
+          mod.ventaRealProy,
+          fmtValorSuite(totRealProy, U),
+          v => fmtValorSuite(v, U)
+        );
+
+        document.getElementById('tbodySuiteMatrizProy').innerHTML = htmlFilas;
+      }
+
+      /* ----------- RENDERIZADO PESTAÑA 3: PLAN DE COMPRAS ---------------- */
+      function renderizarVistaCompras() {
+        if (!SUITE.anioBase) inicializarSelectoresAniosSuite();
+        const en = esInglesActivo();
+        const M = mesesActivos();
+        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+
+        const anioBase = SUITE.anioBase;
+        const anioPrev = anioBase - 1;
+        const anioProy = anioBase + 1;
+
+        const claveEsc = document.getElementById('selEscenarioComprasSuite').value || 'real';
+        const filtroLinea = document.getElementById('selLineaComprasSuite').value || 'ALL';
+        const criterioMix = document.getElementById('selMixBaseCompras').value || 'base';
+        const pctSeguridad = Math.max(0, parseFloat(document.getElementById('inpSeguridadCompras').value) || 0);
+        const leadTime = Math.max(0, parseInt(document.getElementById('selLeadTimeCompras').value, 10) || 0);
+        const busqueda = (document.getElementById('inpBuscarModeloCompras').value || '').trim().toLowerCase();
+
+        SUITE.inventario.stockSeguridadPct = pctSeguridad;
+        SUITE.inventario.leadTimeMeses = leadTime;
+
+        // Usamos el modelo estacional de Unidades + las tasas/eventos del año proyectado
+        const modUnid = calcularModeloEstacional(anioBase, 'unid', SUITE.modoIndice);
+        const modUSD = calcularModeloEstacional(anioBase, 'usd', SUITE.modoIndice);
+
+        // Tomamos las tasas y eventos porcentuales activos (priorizando USD si el usuario los editó ahí)
+        const cfgActiva = obtenerConfigProyeccion(anioProy, 'usd');
+        const idxEsc = claveEsc === 'pes' ? 0 : claveEsc === 'opt' ? 2 : 1;
+        const tasaCrecPct = Number(cfgActiva.tasas[idxEsc]) || 0;
+
+        // Pesos mensuales estacionales con eventos del año proyectado
+        const pesosCrudosMes = modUnid.indices.map((ind, m) => {
+          const evPct = (cfgActiva.eventos[m] && Number(cfgActiva.eventos[m].pct)) || 0;
+          return Math.max(0, ind * (1 + evPct / 100));
+        });
+        const sumaPesosCrudos = pesosCrudosMes.reduce((a, b) => a + b, 0) || 12;
+        const factorEventosAnual = sumaPesosCrudos / 12;
+        const factorTotalDemanda = (1 + tasaCrecPct / 100) * factorEventosAnual;
+
+        // Agrupar ventas históricas de equipos (Category = Device -> v.dev !== 0) por Modelo
+        const mapaModelos = {};
+        ventas.forEach(v => {
+          if (!v.dev || v.dev === 0) return;
+          const lin = v.lin || 'OTHERS';
+          const nomRaw = String(v.modEq || '').trim();
+          const nombreModelo = nomRaw || `SIN MODELO (${lin})`;
+          const clave = nombreModelo.toUpperCase();
+
+          if (!mapaModelos[clave]) {
+            mapaModelos[clave] = {
+              clave,
+              modelo: nombreModelo,
+              linea: lin,
+              vendPrev: 0,
+              vendBase: 0,
+              unidHistPrecio: 0,
+              usdHistPrecio: 0
+            };
+          }
+          if (v.y === anioPrev) mapaModelos[clave].vendPrev += v.dev;
+          if (v.y === anioBase) mapaModelos[clave].vendBase += v.dev;
+          if (v.dev > 0 && v.vb > 0) {
+            mapaModelos[clave].unidHistPrecio += v.dev;
+            mapaModelos[clave].usdHistPrecio += v.vb;
+          }
+        });
+
+        // Factor de anualización del Año Base si aún no cerró los 12 meses
+        const factorAnualizarBase = modUnid.sumaIndicesCorte > 0 ? (12 / modUnid.sumaIndicesCorte) : 1;
+
+        let listaModelos = Object.values(mapaModelos).filter(item => {
+          if (filtroLinea !== 'ALL' && item.linea !== filtroLinea) return false;
+          if (busqueda && !item.modelo.toLowerCase().includes(busqueda) && !item.linea.toLowerCase().includes(busqueda)) return false;
+          return item.vendBase > 0 || item.vendPrev > 0;
+        });
+
+        const sumaRefMix = listaModelos.reduce((acc, it) => {
+          const baseAnual = Math.max(0, it.vendBase) * factorAnualizarBase;
+          const ref = criterioMix === '2anios' ? ((Math.max(0, it.vendPrev) + baseAnual) / 2) : baseAnual;
+          return acc + ref;
+        }, 0) || 1;
+
+        let totVendPrev = 0, totVendBase = 0, totDemanda = 0, totSeguridad = 0;
+        let totStock = 0, totTransito = 0, totComprar = 0, totValorUSD = 0;
+        const ordenesPorMes = new Array(12).fill(0);
+        const demandaPorMes = new Array(12).fill(0);
+
+        const filas = listaModelos.map(it => {
+          const baseAnualModelo = Math.max(0, it.vendBase) * factorAnualizarBase;
+          const baseReferencia = criterioMix === '2anios'
+            ? ((Math.max(0, it.vendPrev) + baseAnualModelo) / 2)
+            : baseAnualModelo;
+
+          const mixPct = (baseReferencia / sumaRefMix) * 100;
+          const demandaProy = Math.max(0, Math.round(baseReferencia * factorTotalDemanda));
+          const unidSeg = Math.round(demandaProy * (pctSeguridad / 100));
+
+          const invGuardado = SUITE.inventario.modelos[it.clave] || { stock: 0, transito: 0 };
+          const stockActual = Math.max(0, Number(invGuardado.stock) || 0);
+          const enTransito = Math.max(0, Number(invGuardado.transito) || 0);
+
+          const compraNeta = Math.max(0, demandaProy + unidSeg - stockActual - enTransito);
+          const precioProm = it.unidHistPrecio > 0 ? (it.usdHistPrecio / it.unidHistPrecio) : 0;
+          const valorCompraUSD = compraNeta * precioProm;
+
+          // Distribución mensual adelantada por Lead Time
+          const pedMes = new Array(12).fill(0);
+          pesosCrudosMes.forEach((wMes, mVenta) => {
+            const propMes = wMes / sumaPesosCrudos;
+            demandaPorMes[mVenta] += demandaProy * propMes;
+            const unidPedir = compraNeta * propMes;
+            const mOrden = Math.max(0, mVenta - leadTime);
+            pedMes[mOrden] += unidPedir;
+            ordenesPorMes[mOrden] += unidPedir;
+          });
+
+          const q1 = Math.round(pedMes[0] + pedMes[1] + pedMes[2]);
+          const q2 = Math.round(pedMes[3] + pedMes[4] + pedMes[5]);
+          const q3 = Math.round(pedMes[6] + pedMes[7] + pedMes[8]);
+          const q4 = Math.max(0, compraNeta - (q1 + q2 + q3));
+
+          totVendPrev += it.vendPrev;
+          totVendBase += it.vendBase;
+          totDemanda += demandaProy;
+          totSeguridad += unidSeg;
+          totStock += stockActual;
+          totTransito += enTransito;
+          totComprar += compraNeta;
+          totValorUSD += valorCompraUSD;
+
+          return {
+            ...it,
+            mixPct,
+            demandaProy,
+            unidSeg,
+            stockActual,
+            enTransito,
+            compraNeta,
+            precioProm,
+            valorCompraUSD,
+            q1, q2, q3, q4
+          };
+        }).sort((a, b) => b.compraNeta - a.compraNeta || b.demandaProy - a.demandaProy);
+
+        SUITE.ultimoPlanComprasCSV = filas;
+
+        // Actualizar KPIs de Compras
+        const sufEq = en ? ' u.' : ' eq.';
+        document.getElementById('valKpiDemandaEq').textContent = totDemanda.toLocaleString('en-US') + sufEq;
+        document.getElementById('subKpiDemandaEq').textContent =
+          `${en ? 'Target year' : 'Año proyectado'}: ${anioProy} (${tasaCrecPct >= 0 ? '+' : ''}${tasaCrecPct}%)`;
+
+        document.getElementById('valKpiStockDisp').textContent = (totStock + totTransito).toLocaleString('en-US') + sufEq;
+        document.getElementById('subKpiStockDisp').textContent = en
+          ? `${totStock} warehouse · ${totTransito} in transit`
+          : `${totStock} almacén · ${totTransito} en tránsito`;
+
+        document.getElementById('valKpiComprarNeto').textContent = totComprar.toLocaleString('en-US') + sufEq;
+        document.getElementById('subKpiComprarNeto').textContent = en
+          ? `Est. commercial value: $${Math.round(totValorUSD).toLocaleString('en-US')}`
+          : `Valor comercial est.: $${Math.round(totValorUSD).toLocaleString('en-US')}`;
+
+        let idxMaxPO = 0;
+        ordenesPorMes.forEach((v, i) => { if (v > ordenesPorMes[idxMaxPO]) idxMaxPO = i; });
+        const mesPicoVenta = Math.min(11, idxMaxPO + leadTime);
+        document.getElementById('valKpiMesPicoPO').textContent = totComprar > 0 ? M[idxMaxPO] : '-';
+        document.getElementById('subKpiMesPicoPO').textContent = en
+          ? `Shifted -${leadTime} mo(s) for ${M[mesPicoVenta]} peak`
+          : `Adelantado ${leadTime} mes(es) para pico de ${M[mesPicoVenta]}`;
+
+        document.getElementById('badgeConteoModelosComp').textContent =
+          `${filas.length} ${en ? 'models' : 'modelos'}`;
+
+        // Gráfico 1: Top 15 Modelos a Comprar vs Disponible
+        const top15 = filas.slice(0, 15);
+        montarChartSuite('modelosCompra', 'chartSuiteModelosCompra', {
+          type: 'bar',
+          data: {
+            labels: top15.map(x => x.modelo),
+            datasets: [
+              {
+                label: `${en ? 'Net to Buy' : 'A Comprar'} (${anioProy})`,
+                data: top15.map(x => x.compraNeta),
+                backgroundColor: '#4f46e5',
+                borderRadius: 4
+              },
+              {
+                label: en ? 'Available (Stock + Transit)' : 'Disponible (Almacén + Tránsito)',
+                data: top15.map(x => x.stockActual + x.enTransito),
+                backgroundColor: '#10b981',
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              x: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+              y: { ticks: { font: { size: 10.5 } }, grid: { display: false } }
+            }
+          }
+        });
+
+        // Gráfico 2: Calendario Mensual PO vs Demanda
+        montarChartSuite('calendarioCompra', 'chartSuiteCalendarioCompra', {
+          type: 'bar',
+          data: {
+            labels: M,
+            datasets: [
+              {
+                type: 'line',
+                label: `${en ? 'Projected Sales Demand' : 'Demanda Venta Estimada'} (${anioProy})`,
+                data: demandaPorMes.map(x => Math.round(x)),
+                borderColor: '#0ea5e9',
+                borderWidth: 2.5,
+                borderDash: [5, 4],
+                pointRadius: 3,
+                tension: 0.3
+              },
+              {
+                type: 'bar',
+                label: en ? `Issue Factory PO (-${leadTime}m Lead Time)` : `Emitir Orden Fábrica (-${leadTime}m Tránsito)`,
+                data: ordenesPorMes.map(x => Math.round(x)),
+                backgroundColor: '#6366f1',
+                borderRadius: 5
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+
+        // Tabla Maestra de Compras
+        document.getElementById('theadSuiteCompras').innerHTML = `
+          <th class="px-3 py-2.5">${en ? 'Model (Line 1)' : 'Modelo (1ª Col. Línea)'}</th>
+          <th class="px-2 py-2.5">${en ? 'Specialty' : 'Especialidad'}</th>
+          <th class="px-2 py-2.5 text-right">${en ? 'Sold' : 'Vend.'} ${anioPrev}</th>
+          <th class="px-2 py-2.5 text-right">${en ? 'Sold' : 'Vend.'} ${anioBase}</th>
+          <th class="px-2 py-2.5 text-right">% Mix</th>
+          <th class="px-2 py-2.5 text-right">${en ? 'Demand' : 'Demanda'} ${anioProy}</th>
+          <th class="px-2 py-2.5 text-right">+ ${en ? 'Safety' : 'Segur.'}</th>
+          <th class="px-2 py-2.5 text-center">${en ? 'Warehouse Stock' : 'Stock Almacén'}</th>
+          <th class="px-2 py-2.5 text-center">${en ? 'In Transit' : 'En Tránsito'}</th>
+          <th class="px-3 py-2.5 text-right text-indigo-700">${en ? 'Net to Buy' : 'A Comprar'}</th>
+          <th class="px-2 py-2.5 text-center">Q1</th>
+          <th class="px-2 py-2.5 text-center">Q2</th>
+          <th class="px-2 py-2.5 text-center">Q3</th>
+          <th class="px-2 py-2.5 text-center">Q4</th>
+        `;
+
+        const tbody = document.getElementById('tbodySuiteCompras');
+        tbody.innerHTML = filas.map(x => `
+          <tr class="hover:bg-slate-50/90">
+            <td class="px-3 py-2 font-bold text-slate-900">${escaparSuite(x.modelo)}</td>
+            <td class="px-2 py-2"><span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">${escaparSuite(x.linea)}</span></td>
+            <td class="px-2 py-2 text-right text-slate-500">${x.vendPrev}</td>
+            <td class="px-2 py-2 text-right font-semibold text-slate-700">${x.vendBase}</td>
+            <td class="px-2 py-2 text-right text-slate-500">${x.mixPct.toFixed(1)}%</td>
+            <td class="px-2 py-2 text-right font-bold text-slate-800">${x.demandaProy}</td>
+            <td class="px-2 py-2 text-right text-amber-700">+${x.unidSeg}</td>
+            <td class="px-2 py-1.5 text-center">
+              <input type="number" min="0" data-suite-stock="${escaparSuite(x.clave)}" data-mod-nom="${escaparSuite(x.modelo)}" data-mod-lin="${escaparSuite(x.linea)}"
+                value="${x.stockActual}"
+                class="inp-suite-inv w-16 rounded-lg border border-amber-300 bg-amber-50 px-1.5 py-1 text-center text-xs font-extrabold text-slate-900" />
+            </td>
+            <td class="px-2 py-1.5 text-center">
+              <input type="number" min="0" data-suite-transito="${escaparSuite(x.clave)}" data-mod-nom="${escaparSuite(x.modelo)}" data-mod-lin="${escaparSuite(x.linea)}"
+                value="${x.enTransito}"
+                class="inp-suite-inv w-16 rounded-lg border border-sky-300 bg-sky-50/60 px-1.5 py-1 text-center text-xs font-extrabold text-slate-900" />
+            </td>
+            <td class="px-3 py-2 text-right text-sm font-extrabold text-indigo-700">${x.compraNeta}${sufEq}</td>
+            <td class="px-2 py-2 text-center font-semibold text-slate-700 bg-slate-50/70">${x.q1}</td>
+            <td class="px-2 py-2 text-center font-semibold text-slate-700">${x.q2}</td>
+            <td class="px-2 py-2 text-center font-bold text-indigo-700 bg-indigo-50/50">${x.q3}</td>
+            <td class="px-2 py-2 text-center font-semibold text-slate-700">${x.q4}</td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('.inp-suite-inv').forEach(inp => {
+          inp.addEventListener('change', (e) => {
+            const t = e.target;
+            const clave = t.dataset.suiteStock || t.dataset.suiteTransito;
+            if (!SUITE.inventario.modelos[clave]) {
+              SUITE.inventario.modelos[clave] = {
+                modelo: t.dataset.modNom || clave,
+                linea: t.dataset.modLin || '',
+                stock: 0,
+                transito: 0
+              };
+            }
+            const val = Math.max(0, parseInt(t.value, 10) || 0);
+            if (t.dataset.suiteStock) SUITE.inventario.modelos[clave].stock = val;
+            if (t.dataset.suiteTransito) SUITE.inventario.modelos[clave].transito = val;
+            renderizarVistaCompras();
+          });
+        });
+
+        const sQ1 = filas.reduce((a, x) => a + x.q1, 0);
+        const sQ2 = filas.reduce((a, x) => a + x.q2, 0);
+        const sQ3 = filas.reduce((a, x) => a + x.q3, 0);
+        const sQ4 = filas.reduce((a, x) => a + x.q4, 0);
+
+        document.getElementById('tfootSuiteCompras').innerHTML = `
+          <tr>
+            <td class="px-3 py-2.5" colspan="2">${en ? 'TOTAL PURCHASE PLAN' : 'TOTAL PLAN DE COMPRAS'} (${anioProy})</td>
+            <td class="px-2 py-2.5 text-right text-slate-300">${totVendPrev}</td>
+            <td class="px-2 py-2.5 text-right">${totVendBase}</td>
+            <td class="px-2 py-2.5 text-right">100%</td>
+            <td class="px-2 py-2.5 text-right">${totDemanda}</td>
+            <td class="px-2 py-2.5 text-right text-amber-300">+${totSeguridad}</td>
+            <td class="px-2 py-2.5 text-center text-emerald-300">${totStock}</td>
+            <td class="px-2 py-2.5 text-center text-sky-300">${totTransito}</td>
+            <td class="px-3 py-2.5 text-right text-indigo-300 text-sm">${totComprar}${sufEq}</td>
+            <td class="px-2 py-2.5 text-center">${sQ1}</td>
+            <td class="px-2 py-2.5 text-center">${sQ2}</td>
+            <td class="px-2 py-2.5 text-center text-amber-300">${sQ3}</td>
+            <td class="px-2 py-2.5 text-center">${sQ4}</td>
+          </tr>
+        `;
+      }
+
+      /* ----------- GUARDADO EN GOOGLE SHEETS Y EXPORTACIÓN CSV ----------- */
+      async function guardarProyeccionEnSheets() {
+        const btn = document.getElementById('btnGuardarProySheets');
+        const msg = document.getElementById('msgEstadoGuardarProy');
+        const anioProy = SUITE.anioBase + 1;
+        const cfg = obtenerConfigProyeccion(anioProy, SUITE.unidadProy);
+
+        btn.disabled = true;
+        msg.textContent = esInglesActivo() ? 'Saving to Google Sheets...' : 'Guardando en Google Sheets...';
+
+        try {
+          const res = await llamarAPI('guardarProyeccionAnual', {
+            payload: {
+              anioBase: SUITE.anioBase,
+              anioProyectado: anioProy,
+              unidad: SUITE.unidadProy,
+              baseManual: cfg.baseManual,
+              tasas: cfg.tasas,
+              eventos: cfg.eventos
+            }
+          });
+          btn.disabled = false;
+          if (!res || !res.ok) {
+            msg.textContent = 'Error: ' + (res && res.mensaje ? res.mensaje : 'No se pudo guardar');
+            return;
+          }
+          msg.textContent = esInglesActivo() ? '✓ Saved in Sheets' : '✓ Guardado en Google Sheets';
+          setTimeout(() => { msg.textContent = ''; }, 4000);
+        } catch (err) {
+          btn.disabled = false;
+          msg.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+        }
+      }
+
+      async function guardarStockEnSheets() {
+        const btn = document.getElementById('btnGuardarStockSheets');
+        const msg = document.getElementById('msgEstadoGuardarStock');
+        btn.disabled = true;
+        msg.textContent = esInglesActivo() ? 'Saving inventory...' : 'Guardando inventario...';
+
+        // Recolectar todos los modelos conocidos (en tabla actual + guardados previamente)
+        const mapaEnviar = { ...SUITE.inventario.modelos };
+        SUITE.ultimoPlanComprasCSV.forEach(x => {
+          mapaEnviar[x.clave] = {
+            modelo: x.modelo,
+            linea: x.linea,
+            stock: x.stockActual,
+            transito: x.enTransito
+          };
+        });
+
+        try {
+          const res = await llamarAPI('guardarInventarioModelos', {
+            payload: {
+              stockSeguridadPct: SUITE.inventario.stockSeguridadPct,
+              leadTimeMeses: SUITE.inventario.leadTimeMeses,
+              modelos: Object.values(mapaEnviar)
+            }
+          });
+          btn.disabled = false;
+          if (!res || !res.ok) {
+            msg.textContent = 'Error: ' + (res && res.mensaje ? res.mensaje : 'No se pudo guardar');
+            return;
+          }
+          msg.textContent = esInglesActivo() ? '✓ Stock saved in Stock_Equipos' : '✓ Guardado en pestaña Stock_Equipos';
+          setTimeout(() => { msg.textContent = ''; }, 4000);
+        } catch (err) {
+          btn.disabled = false;
+          msg.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+        }
+      }
+
+      function exportarPlanComprasCSV() {
+        const filas = SUITE.ultimoPlanComprasCSV || [];
+        if (!filas.length) return;
+        const anioBase = SUITE.anioBase;
+        const anioProy = anioBase + 1;
+        const cab = [
+          'Modelo', 'Especialidad', `Vendidos_${anioBase - 1}`, `Vendidos_${anioBase}`,
+          'Mix_Pct', `Demanda_${anioProy}`, 'Stock_Seguridad', 'Stock_Almacen',
+          'En_Transito', `A_Comprar_${anioProy}`, 'Pedir_Q1', 'Pedir_Q2', 'Pedir_Q3', 'Pedir_Q4'
+        ];
+        const lineasCSV = [cab.join(',')];
+        filas.forEach(x => {
+          const modEsc = '"' + String(x.modelo).replace(/"/g, '""') + '"';
+          const linEsc = '"' + String(x.linea).replace(/"/g, '""') + '"';
+          lineasCSV.push([
+            modEsc, linEsc, x.vendPrev, x.vendBase, x.mixPct.toFixed(2),
+            x.demandaProy, x.unidSeg, x.stockActual, x.enTransito,
+            x.compraNeta, x.q1, x.q2, x.q3, x.q4
+          ].join(','));
+        });
+
+        const blob = new Blob(['\uFEFF' + lineasCSV.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Plan_Compras_Equipos_${anioProy}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      /* ----------- TRADUCCIÓN ES <-> EN DE LAS NUEVAS PESTAÑAS ----------- */
+      function aplicarTraduccionSuite() {
+        const en = esInglesActivo();
+        const mapaTextos = {
+          lblTabComercial: en ? 'Commercial Dashboard' : 'Panel Comercial',
+          lblTabProyeccion: en ? 'Sales Forecast' : 'Proyección de Ventas',
+          lblTabCompras: en ? 'Purchase Plan' : 'Plan de Compras',
+          lblProyPeriodo: en ? 'Forecast Cycle' : 'Ciclo a Proyectar',
+          lblProyUnidad: en ? 'Analysis Unit' : 'Unidad de Análisis',
+          lblProyBaseInd: en ? 'Seasonal Curve' : 'Curva Estacional',
+          btnRestaurarProyHoja: en ? 'Restore from Sheet' : 'Restaurar desde Hoja',
+          btnGuardarProySheets: en ? '💾 Save Scenarios & Events' : '💾 Guardar Escenarios y Eventos',
+          lblKpiBaseTitulo: en ? 'Seasonal Closing Base' : 'Base Cierre Estacional',
+          lblEscPesTitulo: en ? 'Pessimistic Scenario' : 'Escenario Pesimista',
+          badgeMetaSugeridaProy: en ? 'Suggested Target' : 'Meta Sugerida',
+          lblEscRealTitulo: en ? 'Realistic Scenario' : 'Escenario Realista',
+          lblEscOptTitulo: en ? 'Optimistic Scenario' : 'Escenario Optimista',
+          titSimuladorEventos: en
+            ? '📅 Commercial Events Calendar (Congresses, Shipments, Campaigns)'
+            : '📅 Calendario de Eventos Comerciales (Congresos, Llegada de Equipos, Jornadas)',
+          btnLimpiarEventosProy: en ? 'Clear Events (0%)' : 'Limpiar Eventos (0%)',
+          titTablaMatrizProy: en
+            ? 'Monthly Seasonal Matrix: History & Projected Targets'
+            : 'Matriz Mensual Estacional de Historial y Metas Proyectadas',
+          lblCompCiclo: en ? 'Purchase Cycle' : 'Ciclo de Compra',
+          lblCompEscenario: en ? 'Demand Scenario' : 'Escenario Demanda',
+          lblCompLinea: en ? 'Specialty / Line' : 'Especialidad / Línea',
+          lblCompMixBase: en ? 'Model Mix Basis' : 'Criterio Mix Modelos',
+          lblCompSeguridad: en ? 'Safety Stock (%)' : 'Stock Seguridad (%)',
+          lblCompLeadTime: en ? 'Transit / Lead Time' : 'Tránsito / Lead Time',
+          btnExportarComprasCSV: en ? '📥 Export CSV' : '📥 Exportar CSV',
+          btnGuardarStockSheets: en ? '💾 Save Stock to Sheets' : '💾 Guardar Stock en Sheets',
+          lblKpiDemandaEq: en ? 'Projected Equipment Demand' : 'Demanda Proyectada Equipos',
+          lblKpiStockDisp: en ? 'Available Inventory' : 'Inventario Disponible',
+          lblKpiComprarNeto: en ? 'Net Units to Purchase' : 'Unidades Netas a Comprar',
+          lblKpiMesPicoPO: en ? 'Peak Month to Issue PO' : 'Mes Pico para Emitir Orden',
+          titChartModelosComp: en
+            ? 'Top 15 Models: Net Units to Buy vs. Available'
+            : 'Top 15 Modelos: Unidades a Comprar vs. Disponible',
+          titChartCalendarioComp: en
+            ? 'Logistics Calendar: Factory PO Issuance vs. Sales'
+            : 'Calendario Logístico: Emisión de Orden (PO) vs. Venta',
+          titTablaMaestraComp: en
+            ? 'Master Equipment Purchase Plan by Model'
+            : 'Plan Maestro de Compras por Modelo de Equipo'
+        };
+
+        Object.entries(mapaTextos).forEach(([id, txt]) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = txt;
+        });
+
+        const inpBusq = document.getElementById('inpBuscarModeloCompras');
+        if (inpBusq) inpBusq.placeholder = en ? '🔍 Search model (e.g. DP-50, N6S...)' : '🔍 Buscar modelo (ej. DP-50, N6S...)';
+
+        inicializarSelectoresAniosSuite();
+        if (SUITE.tabActiva === 'proyeccion') renderizarVistaProyeccion();
+        if (SUITE.tabActiva === 'compras') renderizarVistaCompras();
+      }
+
+      /* ----------- ENLACE DE EVENTOS E INTERCEPTORES NO INVASIVOS -------- */
+      document.addEventListener('DOMContentLoaded', () => {
+        // Interceptar respuesta de getDashboardData sin tocar cargarServidor original
+        if (typeof window.llamarAPI === 'function') {
+          const origLlamarAPI = window.llamarAPI;
+          window.llamarAPI = async function (action, extras) {
+            const res = await origLlamarAPI.apply(this, arguments);
+            if (action === 'getDashboardData' && res && res.ok) {
+              SUITE.planificacionServidor = res.planificacion || null;
+              SUITE.configsSesion = {};
+              cargarInventarioDesdeServidor();
+              setTimeout(() => {
+                inicializarSelectoresAniosSuite();
+                if (SUITE.tabActiva === 'proyeccion') renderizarVistaProyeccion();
+                if (SUITE.tabActiva === 'compras') renderizarVistaCompras();
+              }, 0);
+            }
+            return res;
+          };
+        }
+
+        // Botones de las 3 pestañas superiores
+        document.querySelectorAll('.suite-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => cambiarPestanaSuite(btn.dataset.suiteTab));
+        });
+
+        // Controles de Proyección de Ventas
+        document.getElementById('selAnioBaseProy').addEventListener('change', (e) => {
+          SUITE.anioBase = Number(e.target.value);
+          document.getElementById('selAnioBaseCompras').value = String(SUITE.anioBase);
+          renderizarVistaProyeccion();
+        });
+
+        document.getElementById('selUnidadProy').addEventListener('change', (e) => {
+          SUITE.unidadProy = e.target.value;
+          renderizarVistaProyeccion();
+        });
+
+        document.getElementById('selModoIndiceProy').addEventListener('change', (e) => {
+          SUITE.modoIndice = e.target.value;
+          renderizarVistaProyeccion();
+        });
+
+        ['inpSuiteTasaPes', 'inpSuiteTasaReal', 'inpSuiteTasaOpt'].forEach((id, idx) => {
+          document.getElementById(id).addEventListener('input', (e) => {
+            const cfg = obtenerConfigProyeccion(SUITE.anioBase + 1, SUITE.unidadProy);
+            cfg.tasas[idx] = parseFloat(e.target.value) || 0;
+            actualizarNumerosYGraficosProyeccion();
+          });
+        });
+
+        document.getElementById('inpBaseManualProy').addEventListener('input', (e) => {
+          const cfg = obtenerConfigProyeccion(SUITE.anioBase + 1, SUITE.unidadProy);
+          const v = parseFloat(e.target.value);
+          cfg.baseManual = (isFinite(v) && v > 0) ? v : null;
+          actualizarNumerosYGraficosProyeccion();
+        });
+
+        document.getElementById('btnLimpiarEventosProy').addEventListener('click', () => {
+          const cfg = obtenerConfigProyeccion(SUITE.anioBase + 1, SUITE.unidadProy);
+          cfg.eventos = crearEventosVacios();
+          renderizarVistaProyeccion();
+        });
+
+        document.getElementById('btnRestaurarProyHoja').addEventListener('click', () => {
+          const clave = `${SUITE.anioBase + 1}_${SUITE.unidadProy}`;
+          delete SUITE.configsSesion[clave];
+          const srv = SUITE.planificacionServidor;
+          if (srv && srv.proyeccionesGuardadas) delete srv.proyeccionesGuardadas[clave];
+          renderizarVistaProyeccion();
+        });
+
+        document.getElementById('btnGuardarProySheets').addEventListener('click', guardarProyeccionEnSheets);
+
+        // Controles de Plan de Compras
+        document.getElementById('selAnioBaseCompras').addEventListener('change', (e) => {
+          SUITE.anioBase = Number(e.target.value);
+          document.getElementById('selAnioBaseProy').value = String(SUITE.anioBase);
+          renderizarVistaCompras();
+        });
+
+        ['selEscenarioComprasSuite', 'selLineaComprasSuite', 'selMixBaseCompras', 'inpSeguridadCompras', 'selLeadTimeCompras'].forEach(id => {
+          const el = document.getElementById(id);
+          el.addEventListener('change', renderizarVistaCompras);
+          el.addEventListener('input', renderizarVistaCompras);
+        });
+
+        document.getElementById('inpBuscarModeloCompras').addEventListener('input', renderizarVistaCompras);
+        document.getElementById('btnExportarComprasCSV').addEventListener('click', exportarPlanComprasCSV);
+        document.getElementById('btnGuardarStockSheets').addEventListener('click', guardarStockEnSheets);
+
+        // Sincronizar con el botón de idioma existente
+        const btnIdioma = document.getElementById('btnIdioma');
+        if (btnIdioma) {
+          btnIdioma.addEventListener('click', () => {
+            setTimeout(aplicarTraduccionSuite, 20);
           });
         }
       });
