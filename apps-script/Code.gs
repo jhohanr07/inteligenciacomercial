@@ -28,6 +28,9 @@ const CFG = {
   HOJA_METAS: 'Metas_2026',
   HOJA_METAS_REGIONES: 'Metas_Regiones_2026',
   HOJA_CONFIG: 'Config',
+  HOJA_ESTACIONALIDAD: 'Estacionalidad',
+  HOJA_PLAN_CONFIG: 'Planificacion_Config',
+  HOJA_STOCK_EQUIPOS: 'Stock_Equipos',
 
   ANIO_META: 2026,
   META_GLOBAL_DEFECTO: 5000000,
@@ -133,6 +136,10 @@ function doPost(e) {
         return respuestaJSON_(guardarMetasRegiones(body.payload));
       case 'restablecerMetasRegiones':
         return respuestaJSON_(restablecerMetasRegiones(body.modo));
+      case 'guardarProyeccionAnual':
+        return respuestaJSON_(guardarProyeccionAnual(body.payload));
+      case 'guardarInventarioModelos':
+        return respuestaJSON_(guardarInventarioModelos(body.payload));
       default:
         return respuestaJSON_({ ok: false, error: 'Acción no reconocida: ' + accion });
     }
@@ -477,6 +484,7 @@ function getDashboardData(forzarRecarga) {
       anioMeta: CFG.ANIO_META,
       tieneCiudad: tieneCiudad,
       catalogoTipos: catVend.tipoPorNombre,
+      planificacion: obtenerDatosPlanificacion_(),
       actualizado: new Date().toISOString()
     };
   } catch (err) {
@@ -939,5 +947,285 @@ function restablecerMetasRegiones(modo) {
     return { ok: true, metasRegiones: metasRegiones };
   } catch (err) {
     return { ok: false, mensaje: String(err && err.message ? err.message : err) };
+  }
+}
+
+
+/* ========================================================================= */
+/* MÓDULO MULTIAÑO: PROYECCIÓN DE VENTAS Y PLAN DE COMPRAS POR MODELO        */
+/* ========================================================================= */
+
+function obtenerDatosPlanificacion_() {
+  const salida = {
+    desdeEstacionalidad: { usd: null, unid: null },
+    proyeccionesGuardadas: {},
+    inventario: {
+      stockSeguridadPct: 10,
+      leadTimeMeses: 2,
+      modelos: {}
+    }
+  };
+
+  const ss = obtenerSpreadsheet_();
+
+  // 1. Leer eventos y escenarios actuales desde la pestaña 'Estacionalidad' si existe
+  try {
+    const shEst = ss.getSheetByName(CFG.HOJA_ESTACIONALIDAD);
+    if (shEst && shEst.getLastRow() >= 10) {
+      const vals = shEst.getDataRange().getValues();
+      const disp = shEst.getDataRange().getDisplayValues();
+      const bloques = [];
+
+      for (let i = 0; i < vals.length; i++) {
+        const etq = String(vals[i][0] || '').trim();
+        if (etq === 'Evento Comercial (Texto)' && i + 2 < vals.length) {
+          const eventos = [];
+          for (let m = 1; m <= 12; m++) {
+            const nom = String(vals[i][m] || '').trim();
+            const rawPct = vals[i + 1][m];
+            const dispPct = String(disp[i + 1][m] || '');
+            const numPct = dispPct.indexOf('%') >= 0 ? (aNumero_(rawPct) * 100) : aNumero_(rawPct);
+            const fijo = aNumero_(vals[i + 2][m]);
+            eventos.push({
+              nombre: nom,
+              pct: Math.round(numPct * 100) / 100,
+              fijo: Math.round(fijo * 100) / 100
+            });
+          }
+
+          let tasas = [15, 25, 40];
+          for (let k = i + 3; k < Math.min(vals.length - 2, i + 14); k++) {
+            if (String(vals[k][0] || '').indexOf('Escenario Pesimista') === 0) {
+              tasas = [0, 1, 2].map(function(offset) {
+                const rv = vals[k + offset][1];
+                const dv = String(disp[k + offset][1] || '');
+                const pct = dv.indexOf('%') >= 0 ? (aNumero_(rv) * 100) : aNumero_(rv);
+                return Math.round(pct * 100) / 100;
+              });
+              break;
+            }
+          }
+          bloques.push({ tasas: tasas, eventos: eventos });
+        }
+      }
+      if (bloques[0]) salida.desdeEstacionalidad.usd = bloques[0];
+      if (bloques[1]) salida.desdeEstacionalidad.unid = bloques[1];
+    }
+  } catch (e) {}
+
+  // 2. Leer configuraciones multiaño desde 'Planificacion_Config' si existe
+  try {
+    const shCfg = ss.getSheetByName(CFG.HOJA_PLAN_CONFIG);
+    if (shCfg && shCfg.getLastRow() >= 2) {
+      const filas = shCfg.getRange(2, 1, shCfg.getLastRow() - 1, 2).getValues();
+      filas.forEach(function(f) {
+        const clave = String(f[0] || '').trim();
+        const jsonTxt = String(f[1] || '').trim();
+        if (!clave || !jsonTxt) return;
+        try {
+          const obj = JSON.parse(jsonTxt);
+          if (clave === 'INVENTARIO_PARAMS') {
+            if (obj.stockSeguridadPct != null) salida.inventario.stockSeguridadPct = aNumero_(obj.stockSeguridadPct);
+            if (obj.leadTimeMeses != null) salida.inventario.leadTimeMeses = Math.round(aNumero_(obj.leadTimeMeses));
+          } else if (clave.indexOf('PROY_') === 0) {
+            salida.proyeccionesGuardadas[clave.replace('PROY_', '')] = obj;
+          }
+        } catch (errJson) {}
+      });
+    }
+  } catch (e) {}
+
+  // 3. Leer inventario físico por modelo desde 'Stock_Equipos' si existe
+  try {
+    const shStock = ss.getSheetByName(CFG.HOJA_STOCK_EQUIPOS);
+    if (shStock && shStock.getLastRow() >= 2) {
+      const filasSt = shStock.getRange(2, 1, shStock.getLastRow() - 1, 4).getValues();
+      filasSt.forEach(function(f) {
+        const claveMod = String(f[0] || '').trim().toUpperCase();
+        if (!claveMod) return;
+        salida.inventario.modelos[claveMod] = {
+          modelo: String(f[0] || '').trim(),
+          linea: String(f[1] || '').trim(),
+          stock: Math.max(0, Math.round(aNumero_(f[2]))),
+          transito: Math.max(0, Math.round(aNumero_(f[3])))
+        };
+      });
+    }
+  } catch (e) {}
+
+  return salida;
+}
+
+function guardarClavePlanConfig_(clave, objetoValor) {
+  const ss = obtenerSpreadsheet_();
+  let sh = ss.getSheetByName(CFG.HOJA_PLAN_CONFIG);
+  if (!sh) {
+    sh = ss.insertSheet(CFG.HOJA_PLAN_CONFIG);
+    sh.getRange(1, 1, 1, 3)
+      .setValues([['Clave', 'Configuracion_JSON', 'Actualizado']])
+      .setFontWeight('bold')
+      .setBackground('#0f172a')
+      .setFontColor('#ffffff');
+    sh.setColumnWidth(1, 200);
+    sh.setColumnWidth(2, 520);
+    sh.setColumnWidth(3, 180);
+  }
+
+  const ahora = new Date().toISOString();
+  const texto = JSON.stringify(objetoValor);
+  const last = sh.getLastRow();
+
+  if (last >= 2) {
+    const claves = sh.getRange(2, 1, last - 1, 1).getValues();
+    for (let i = 0; i < claves.length; i++) {
+      if (String(claves[i][0] || '').trim() === clave) {
+        sh.getRange(i + 2, 2, 1, 2).setValues([[texto, ahora]]);
+        return;
+      }
+    }
+  }
+  sh.getRange(last + 1, 1, 1, 3).setValues([[clave, texto, ahora]]);
+}
+
+function guardarProyeccionAnual(payload) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    if (!payload || !payload.anioProyectado) {
+      throw new Error('Datos de proyección incompletos.');
+    }
+
+    const anioProy = Math.round(aNumero_(payload.anioProyectado));
+    const unidad = payload.unidad === 'unid' ? 'unid' : 'usd';
+    const tasas = Array.isArray(payload.tasas) ? payload.tasas.map(aNumero_) : [15, 25, 40];
+    const eventos = Array.isArray(payload.eventos) ? payload.eventos.slice(0, 12).map(function(ev) {
+      return {
+        nombre: String((ev && ev.nombre) || '').trim(),
+        pct: Math.round(aNumero_(ev && ev.pct) * 100) / 100,
+        fijo: Math.round(aNumero_(ev && ev.fijo) * 100) / 100
+      };
+    }) : [];
+
+    while (eventos.length < 12) eventos.push({ nombre: '', pct: 0, fijo: 0 });
+
+    const registro = {
+      anioBase: Math.round(aNumero_(payload.anioBase)),
+      anioProyectado: anioProy,
+      unidad: unidad,
+      baseManual: payload.baseManual != null && payload.baseManual !== '' ? aNumero_(payload.baseManual) : null,
+      tasas: tasas,
+      eventos: eventos
+    };
+
+    guardarClavePlanConfig_('PROY_' + anioProy + '_' + unidad, registro);
+
+    // Sincronizar también la hoja 'Estacionalidad' si existe en Google Sheets
+    try {
+      const ss = obtenerSpreadsheet_();
+      const shEst = ss.getSheetByName(CFG.HOJA_ESTACIONALIDAD);
+      if (shEst && shEst.getLastRow() >= 10) {
+        const vals = shEst.getDataRange().getValues();
+        const indiceBloqueObjetivo = unidad === 'usd' ? 0 : 1;
+        let contadorBloque = 0;
+
+        for (let i = 0; i < vals.length; i++) {
+          const etq = String(vals[i][0] || '').trim();
+          if (etq === 'Evento Comercial (Texto)' && i + 2 < vals.length) {
+            if (contadorBloque === indiceBloqueObjetivo) {
+              shEst.getRange(i + 1, 2, 1, 12).setValues([eventos.map(function(e) { return e.nombre; })]);
+              shEst.getRange(i + 2, 2, 1, 12).setValues([eventos.map(function(e) { return (e.pct || 0) / 100; })]);
+              shEst.getRange(i + 3, 2, 1, 12).setValues([eventos.map(function(e) { return e.fijo || 0; })]);
+
+              for (let k = i + 3; k < Math.min(vals.length - 2, i + 14); k++) {
+                if (String(vals[k][0] || '').indexOf('Escenario Pesimista') === 0) {
+                  shEst.getRange(k + 1, 2, 3, 1).setValues([
+                    [(tasas[0] || 0) / 100],
+                    [(tasas[1] || 0) / 100],
+                    [(tasas[2] || 0) / 100]
+                  ]);
+                  break;
+                }
+              }
+              break;
+            }
+            contadorBloque++;
+          }
+        }
+      }
+    } catch (eSync) {}
+
+    return { ok: true, guardado: registro };
+  } catch (err) {
+    return { ok: false, mensaje: String(err && err.message ? err.message : err) };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+function guardarInventarioModelos(payload) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    if (!payload || !Array.isArray(payload.modelos)) {
+      throw new Error('Formato de inventario inválido.');
+    }
+
+    const segPct = Math.max(0, aNumero_(payload.stockSeguridadPct));
+    const leadTime = Math.max(0, Math.round(aNumero_(payload.leadTimeMeses)));
+    guardarClavePlanConfig_('INVENTARIO_PARAMS', {
+      stockSeguridadPct: segPct,
+      leadTimeMeses: leadTime
+    });
+
+    const ss = obtenerSpreadsheet_();
+    let sh = ss.getSheetByName(CFG.HOJA_STOCK_EQUIPOS);
+    if (!sh) sh = ss.insertSheet(CFG.HOJA_STOCK_EQUIPOS);
+    sh.clear();
+
+    sh.getRange(1, 1, 1, 5)
+      .setValues([['Modelo', 'Especialidad', 'Stock Actual (Almacén)', 'Unidades en Tránsito', 'Última Actualización']])
+      .setFontWeight('bold')
+      .setBackground('#0f172a')
+      .setFontColor('#ffffff')
+      .setHorizontalAlignment('center');
+
+    const ahora = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const filas = [];
+    const mapaDevuelto = {};
+
+    payload.modelos.forEach(function(item) {
+      const mod = String((item && item.modelo) || '').trim();
+      if (!mod) return;
+      const lin = String((item && item.linea) || '').trim();
+      const st = Math.max(0, Math.round(aNumero_(item && item.stock)));
+      const tr = Math.max(0, Math.round(aNumero_(item && item.transito)));
+      filas.push([mod, lin, st, tr, ahora]);
+      mapaDevuelto[mod.toUpperCase()] = { modelo: mod, linea: lin, stock: st, transito: tr };
+    });
+
+    if (filas.length > 0) {
+      sh.getRange(2, 1, filas.length, 5).setValues(filas);
+      sh.getRange(2, 3, filas.length, 2).setNumberFormat('#,##0');
+    }
+
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(1, 220);
+    sh.setColumnWidth(2, 140);
+    sh.setColumnWidth(3, 175);
+    sh.setColumnWidth(4, 175);
+    sh.setColumnWidth(5, 175);
+
+    return {
+      ok: true,
+      inventario: {
+        stockSeguridadPct: segPct,
+        leadTimeMeses: leadTime,
+        modelos: mapaDevuelto
+      }
+    };
+  } catch (err) {
+    return { ok: false, mensaje: String(err && err.message ? err.message : err) };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
   }
 }
