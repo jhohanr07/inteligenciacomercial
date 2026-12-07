@@ -4014,14 +4014,15 @@
         const factorEventosAnual = sumaPesosCrudos / 12;
         const factorTotalDemanda = (1 + tasaCrecPct / 100) * factorEventosAnual;
 
-        // Agrupar ventas históricas de equipos (Category = Device -> v.dev !== 0) por Modelo
+        // Opción A: Agrupar ventas históricas de equipos (Device) por MODELO + ESPECIALIDAD (Columna AJ)
+        // Así equipos multi-especialidad como MX3 generan filas independientes (MX3 · GI, MX3 · OB, MX3 · CV)
         const mapaModelos = {};
         ventas.forEach(v => {
           if (!v.dev || v.dev === 0) return;
-          const lin = v.lin || 'OTHERS';
+          const lin = String(v.lin || 'OTHERS').trim().toUpperCase() || 'OTHERS';
           const nomRaw = String(v.modEq || '').trim();
           const nombreModelo = nomRaw || `SIN MODELO (${lin})`;
-          const clave = nombreModelo.toUpperCase();
+          const clave = `${nombreModelo.toUpperCase()}||${lin}`;
 
           if (!mapaModelos[clave]) {
             mapaModelos[clave] = {
@@ -4072,7 +4073,7 @@
           const demandaProy = Math.max(0, Math.round(baseReferencia * factorTotalDemanda));
           const unidSeg = Math.round(demandaProy * (pctSeguridad / 100));
 
-          const invGuardado = SUITE.inventario.modelos[it.clave] || { stock: 0, transito: 0 };
+          const invGuardado = SUITE.inventario.modelos[it.clave] || SUITE.inventario.modelos[it.modelo.toUpperCase()] || { stock: 0, transito: 0 };
           const stockActual = Math.max(0, Number(invGuardado.stock) || 0);
           const enTransito = Math.max(0, Number(invGuardado.transito) || 0);
 
@@ -4346,8 +4347,13 @@
         btn.disabled = true;
         msg.textContent = esInglesActivo() ? 'Saving inventory...' : 'Guardando inventario...';
 
-        // Recolectar todos los modelos conocidos (en tabla actual + guardados previamente)
-        const mapaEnviar = { ...SUITE.inventario.modelos };
+        // Recolectar todos los registros por clave compuesta MODELO||ESPECIALIDAD
+        const mapaEnviar = {};
+        Object.entries(SUITE.inventario.modelos || {}).forEach(([k, val]) => {
+          if (k.includes('||') && val && val.modelo) {
+            mapaEnviar[k] = val;
+          }
+        });
         SUITE.ultimoPlanComprasCSV.forEach(x => {
           mapaEnviar[x.clave] = {
             modelo: x.modelo,
