@@ -3470,7 +3470,7 @@
         document.getElementById('vistaSuiteProyeccion').classList.toggle('hidden', destino !== 'proyeccion');
         document.getElementById('vistaSuiteCompras').classList.toggle('hidden', destino !== 'compras');
 
-        if (esComercial && window.APP && APP.charts) {
+        if (esComercial && typeof APP !== 'undefined' && APP.charts) {
           Object.values(APP.charts).forEach(ch => { if (ch && typeof ch.resize === 'function') ch.resize(); });
         } else if (destino === 'proyeccion') {
           renderizarVistaProyeccion();
@@ -3481,7 +3481,7 @@
 
       /* ----------- DETECCIÓN DINÁMICA DE AÑOS (100% MULTIAÑO) ------------ */
       function obtenerAniosVentas() {
-        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+        const ventas = (typeof APP !== 'undefined' && Array.isArray(APP.ventas)) ? APP.ventas : [];
         const setAnios = new Set();
         ventas.forEach(v => {
           const y = Number(v.y);
@@ -3492,7 +3492,7 @@
       }
 
       function inicializarSelectoresAniosSuite() {
-        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+        const ventas = (typeof APP !== 'undefined' && Array.isArray(APP.ventas)) ? APP.ventas : [];
         const anios = obtenerAniosVentas();
         const maxY = anios[anios.length - 1];
 
@@ -3589,7 +3589,7 @@
 
       /* ----------- MOTOR MATEMÁTICO DE ESTACIONALIDAD MULTIAÑO ----------- */
       function calcularModeloEstacional(anioBase, unidad, modoIndice) {
-        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+        const ventas = (typeof APP !== 'undefined' && Array.isArray(APP.ventas)) ? APP.ventas : [];
         const anioProy = anioBase + 1;
         const porAnio = {};
 
@@ -3980,7 +3980,7 @@
         if (!SUITE.anioBase) inicializarSelectoresAniosSuite();
         const en = esInglesActivo();
         const M = mesesActivos();
-        const ventas = (window.APP && Array.isArray(APP.ventas)) ? APP.ventas : [];
+        const ventas = (typeof APP !== 'undefined' && Array.isArray(APP.ventas)) ? APP.ventas : [];
 
         const anioBase = SUITE.anioBase;
         const anioPrev = anioBase - 1;
@@ -4473,9 +4473,9 @@
       /* ----------- ENLACE DE EVENTOS E INTERCEPTORES NO INVASIVOS -------- */
       document.addEventListener('DOMContentLoaded', () => {
         // Interceptar respuesta de getDashboardData sin tocar cargarServidor original
-        if (typeof window.llamarAPI === 'function') {
-          const origLlamarAPI = window.llamarAPI;
-          window.llamarAPI = async function (action, extras) {
+        if (typeof llamarAPI === 'function') {
+          const origLlamarAPI = llamarAPI;
+          llamarAPI = async function (action, extras) {
             const res = await origLlamarAPI.apply(this, arguments);
             if (action === 'getDashboardData' && res && res.ok) {
               SUITE.planificacionServidor = res.planificacion || null;
@@ -4560,6 +4560,18 @@
         document.getElementById('inpBuscarModeloCompras').addEventListener('input', renderizarVistaCompras);
         document.getElementById('btnExportarComprasCSV').addEventListener('click', exportarPlanComprasCSV);
         document.getElementById('btnGuardarStockSheets').addEventListener('click', guardarStockEnSheets);
+
+        // Respaldo: si APP.ventas ya cargó, inicializar de inmediato
+        if (typeof renderizarTodo === 'function') {
+          const origRenderTodoSuite = renderizarTodo;
+          renderizarTodo = function () {
+            const r = origRenderTodoSuite.apply(this, arguments);
+            inicializarSelectoresAniosSuite();
+            if (SUITE.tabActiva === 'proyeccion') renderizarVistaProyeccion();
+            if (SUITE.tabActiva === 'compras') renderizarVistaCompras();
+            return r;
+          };
+        }
 
         // Sincronizar con el botón de idioma existente
         const btnIdioma = document.getElementById('btnIdioma');
