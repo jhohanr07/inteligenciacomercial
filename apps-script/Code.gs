@@ -274,7 +274,7 @@ function leerVentas_() {
     cliente: indiceCol_(headers, 'Customer'),
     modalidad: indiceCol_(headers, 'Modalidad de Pago') >= 0 ? indiceCol_(headers, 'Modalidad de Pago') : 27,
     inicial: indiceCol_(headers, 'TOTAL Downpayment'),
-    plazo: indiceCol_(headers, 'Installment (Months)'),
+    plazo: indiceCol_(headers, 'Installment (Months)') >= 0 ? indiceCol_(headers, 'Installment (Months)') : 31, // Columna AF
     colS: 18,
     colW: 22,
     colAE: 30,
@@ -444,9 +444,9 @@ function leerDeCache_(clave) {
 
 function limpiarCache() {
   const cache = CacheService.getScriptCache();
-  const partes = parseInt(cache.get('ventas2026_v7_partes'), 10) || 0;
-  const claves = ['ventas2026_v7_partes'];
-  for (let i = 0; i < partes; i++) claves.push('ventas2026_v7_' + i);
+  const partes = parseInt(cache.get('ventas2026_v8_partes'), 10) || 0;
+  const claves = ['ventas2026_v8_partes'];
+  for (let i = 0; i < partes; i++) claves.push('ventas2026_v8_' + i);
   cache.removeAll(claves);
   return { ok: true };
 }
@@ -456,12 +456,12 @@ function getDashboardData(forzarRecarga) {
   try {
     let ventas = null;
     if (!forzarRecarga) {
-      const enCache = leerDeCache_('ventas2026_v7');
+      const enCache = leerDeCache_('ventas2026_v8');
       if (enCache) ventas = JSON.parse(enCache);
     }
     if (!ventas) {
       ventas = leerVentas_();
-      try { guardarEnCache_('ventas2026_v7', JSON.stringify(ventas)); } catch (e) {}
+      try { guardarEnCache_('ventas2026_v8', JSON.stringify(ventas)); } catch (e) {}
     }
 
     const metas = getMetas();
