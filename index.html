@@ -230,7 +230,7 @@
           <span id="kpi6bPctPart" class="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-bold text-sky-700">0.0%</span>
         </div>
         <div id="kpi6bValor" class="my-1.5 text-xl font-extrabold text-slate-900">$0</div>
-        <div id="kpi6bSub" class="text-[11px] text-slate-500">Modalidad CREDIT BNH (Col. R)</div>
+        <div id="kpi6bSub" class="text-[11px] text-slate-500">Plazo &le; 10 meses (Col. AF)</div>
       </div>
 
       <div class="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3.5 text-center shadow-sm">
@@ -239,7 +239,7 @@
           <span id="kpi7PctPart" class="rounded-full bg-blue-50 px-2 py-0.5 text-[10.5px] font-bold text-blue-700">0.0%</span>
         </div>
         <div id="kpi7Valor" class="my-1.5 text-xl font-extrabold text-slate-900">$0</div>
-        <div id="kpi7Sub" class="text-[11px] text-slate-500">Modalidad CREDIT (Col. R)</div>
+        <div id="kpi7Sub" class="text-[11px] text-slate-500">Plazo &gt; 10 meses (Col. AF)</div>
       </div>
 
       <div class="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3.5 text-center shadow-sm sm:col-span-2 lg:col-span-1">
@@ -668,18 +668,51 @@
     };
     const fmtPct = (n) => (isFinite(n) ? n.toFixed(1) + '%' : '0.0%');
 
-    /* --- CLASIFICACIÓN DE LAS 3 MODALIDADES EN COLUMNA AB ---------------- */
+    /* ===================================================================== */
+    /* CLASIFICACIÓN POR MODALIDAD (COL. AB) Y PLAZO EN MESES (COL. AF)      */
+    /* ===================================================================== */
+    // Parámetro ajustable: tope máximo de meses en Columna AF para corto plazo
+    const MAX_MESES_CORTO_PLAZO = 10;
+
     function normalizarModalidadAB_(mod) {
       return String(mod || '').trim().toUpperCase().replace(/\s+/g, ' ');
     }
-    function esVentaContado_(mod) {
-      return normalizarModalidadAB_(mod) === 'CASH';
+
+    /** 1. Ventas de contado: toma únicamente 'CASH' en la Columna AB */
+    function esVentaContado_(v) {
+      const m = normalizarModalidadAB_(typeof v === 'object' ? v.mod : v);
+      return m === 'CASH';
     }
-    function esCreditoMenor12m_(mod) {
-      return normalizarModalidadAB_(mod) === 'CREDIT BNH';
+
+    /** Verifica si la fila es una operación de crédito ('CREDIT' o 'CREDIT BNH', excluyendo 'CASH') */
+    function esOperacionCredito_(v) {
+      const m = normalizarModalidadAB_(v && v.mod);
+      return m === 'CREDIT' || m === 'CREDIT BNH';
     }
-    function esVentaCredito_(mod) {
-      return normalizarModalidadAB_(mod) === 'CREDIT';
+
+    /**
+     * 2. Créditos menores a 12 meses (Opción A):
+     * Toma cualquier venta a crédito ('CREDIT' o 'CREDIT BNH') cuyo plazo en Columna AF (v.plz)
+     * sea mayor a 0 y menor o igual a 10 meses (1 <= plazo <= 10).
+     */
+    function esCreditoMenor12m_(v) {
+      if (!esOperacionCredito_(v)) return false;
+      const meses = Number(v.plz) || 0;
+      return meses > 0 && meses <= MAX_MESES_CORTO_PLAZO;
+    }
+
+    /**
+     * 3. Ventas a crédito (largo plazo):
+     * Toma los créditos restantes (> 10 meses en Columna AF) para no duplicar ventas.
+     */
+    function esVentaCredito_(v) {
+      if (!esOperacionCredito_(v)) return false;
+      return !esCreditoMenor12m_(v);
+    }
+
+    /** Auxiliar exclusivo para Ingreso Financiero VIVA (todas las filas 'CREDIT') */
+    function esModalidadCreditViva_(v) {
+      return normalizarModalidadAB_(v && v.mod) === 'CREDIT';
     }
 
     /* -------------------------- INICIALIZACIÓN --------------------------- */
@@ -953,9 +986,10 @@
 
       const totalVendidoColR = actuales.reduce((a, v) => a + v.vb, 0);
 
-      const filasContado   = actuales.filter(v => esVentaContado_(v.mod));
-      const filasMenor12m  = actuales.filter(v => esCreditoMenor12m_(v.mod));
-      const filasCredito   = actuales.filter(v => esVentaCredito_(v.mod));
+      const filasContado    = actuales.filter(v => esVentaContado_(v));
+      const filasMenor12m   = actuales.filter(v => esCreditoMenor12m_(v));
+      const filasCredito    = actuales.filter(v => esVentaCredito_(v));
+      const filasVivaCredit = actuales.filter(v => esModalidadCreditViva_(v));
 
       const ventasContadoColR  = filasContado.reduce((a, v) => a + v.vb, 0);
       const ventasMenor12mColR = filasMenor12m.reduce((a, v) => a + v.vb, 0);
@@ -965,18 +999,22 @@
       const pctPartMenor12m = totalVendidoColR > 0 ? (ventasMenor12mColR / totalVendidoColR) * 100 : 0;
       const pctPartCredito  = totalVendidoColR > 0 ? (ventasCreditoColR / totalVendidoColR) * 100 : 0;
 
-      const totalViva = filasCredito.reduce((a, v) => a + (Number(v.viva) || 0), 0);
+      const totalViva = filasVivaCredit.reduce((a, v) => a + (Number(v.viva) || 0), 0);
       document.getElementById('kpi5Valor').textContent = fmtUSD(totalViva);
       document.getElementById('kpi5Sub').textContent =
-        `${fmtPct(pctPartCredito)} Créd · ${fmtPct(pctPartMenor12m)} <12m · ${fmtPct(pctPartContado)} Cash`;
+        `${fmtPct(pctPartCredito)} Créd >10m · ${fmtPct(pctPartMenor12m)} ≤10m · ${fmtPct(pctPartContado)} Cash`;
 
       document.getElementById('kpi6Valor').textContent = fmtUSD(ventasContadoColR);
       document.getElementById('kpi6PctPart').textContent = `${fmtPct(pctPartContado)} del total`;
       document.getElementById('kpi6Sub').textContent = `${filasContado.length.toLocaleString()} oper. CASH`;
 
+      const plazoPromCorto = filasMenor12m.length > 0
+        ? filasMenor12m.reduce((a, v) => a + (Number(v.plz) || 0), 0) / filasMenor12m.length
+        : 0;
       document.getElementById('kpi6bValor').textContent = fmtUSD(ventasMenor12mColR);
       document.getElementById('kpi6bPctPart').textContent = `${fmtPct(pctPartMenor12m)} del total`;
-      document.getElementById('kpi6bSub').textContent = `${filasMenor12m.length.toLocaleString()} oper. CREDIT BNH`;
+      document.getElementById('kpi6bSub').textContent =
+        `${filasMenor12m.length.toLocaleString()} oper. (≤10m) · Prom: ${plazoPromCorto.toFixed(1)} m`;
 
       const creditosConPlazo = filasCredito.filter(v => v.plz > 0);
       const plazoPromCredito = creditosConPlazo.length > 0
@@ -985,7 +1023,7 @@
       document.getElementById('kpi7Valor').textContent = fmtUSD(ventasCreditoColR);
       document.getElementById('kpi7PctPart').textContent = `${fmtPct(pctPartCredito)} del total`;
       document.getElementById('kpi7Sub').textContent =
-        `${filasCredito.length.toLocaleString()} oper. · Plazo: ${plazoPromCredito.toFixed(1)} m`;
+        `${filasCredito.length.toLocaleString()} oper. (>10m) · Prom: ${plazoPromCredito.toFixed(1)} m`;
 
       const totalCom = actuales.reduce((a, v) => a + v.com, 0);
       const tasaCom = totalVendidoColR > 0 ? (totalCom / totalVendidoColR) * 100 : 0;
@@ -1057,11 +1095,11 @@
         if (v.y !== anioObj) return;
         if (!cumpleDimensionesNoTemporales(v, f)) return;
         const idx = v.m - 1;
-        if (esVentaContado_(v.mod)) {
+        if (esVentaContado_(v)) {
           serieContado[idx] += v.vb;
-        } else if (esCreditoMenor12m_(v.mod)) {
+        } else if (esCreditoMenor12m_(v)) {
           serieMenor12m[idx] += v.vb;
-        } else if (esVentaCredito_(v.mod)) {
+        } else if (esVentaCredito_(v)) {
           serieCredito[idx] += v.vb;
         }
       });
@@ -2769,7 +2807,7 @@
         ]);
 
         reemplazarPatron('kpi5Sub', [
-          [/^(.+) Créd · (.+) <12m · (.+) Cash$/, '$1 Cred · $2 <12m · $3 Cash']
+          [/^(.+) Créd >10m · (.+) ≤10m · (.+) Cash$/, '$1 Cred >10m · $2 ≤10m · $3 Cash']
         ]);
 
         reemplazarPatron('kpi6PctPart', [[/^(.+) del total$/, '$1 of total']]);
@@ -2777,9 +2815,11 @@
         reemplazarPatron('kpi7PctPart', [[/^(.+) del total$/, '$1 of total']]);
 
         reemplazarPatron('kpi6Sub', [[/^(.+) oper\. CASH$/, '$1 CASH ops']]);
-        reemplazarPatron('kpi6bSub', [[/^(.+) oper\. CREDIT BNH$/, '$1 CREDIT BNH ops']]);
+        reemplazarPatron('kpi6bSub', [
+          [/^(.+) oper\. \(≤10m\) · Prom: (.+) m$/, '$1 ops (≤10m) · Avg: $2 mos']
+        ]);
         reemplazarPatron('kpi7Sub', [
-          [/^(.+) oper\. · Plazo: (.+) m$/, '$1 ops · Term: $2 mos']
+          [/^(.+) oper\. \(>10m\) · Prom: (.+) m$/, '$1 ops (>10m) · Avg: $2 mos']
         ]);
 
         reemplazarPatron('kpi8Tasa', [[/^(.+) s\/Base$/, '$1 of Base']]);
