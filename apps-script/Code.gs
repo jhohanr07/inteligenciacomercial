@@ -32,6 +32,9 @@ const CFG = {
   HOJA_PLAN_CONFIG: 'Planificacion_Config',
   HOJA_STOCK_EQUIPOS: 'Stock_Equipos',
 
+  // Valores a excluir de la 1ª columna 'Linea' (Columna L / M de Modelo en Sales)
+  LINEAS_EXCLUIDAS: ['OTHERS', 'OTHER', 'PRINTER', 'PRINTERS'],
+
   ANIO_META: 2026,
   META_GLOBAL_DEFECTO: 5000000,
 
@@ -269,7 +272,7 @@ function leerVentas_() {
     serial: indiceCol_(headers, 'Serial Number'),
     vendedor: indiceCol_(headers, 'Vendor'),
     status: indiceCol_(headers, 'Status'),
-    modelo: indiceCol_(headers, 'Linea', false) >= 0 ? indiceCol_(headers, 'Linea', false) : 12, // Columna M (1ª Linea)
+    modelo: indiceCol_(headers, 'Linea', false) >= 0 ? indiceCol_(headers, 'Linea', false) : 11, // 1ª Columna titulada 'Linea' (Columna L / M)
     especialidad: headers.length > 35 && normalizar_(headers[35]) === 'linea'
       ? 35 // Columna AJ exacta ('Linea' de Especialidad: GI, CV, OB...)
       : (indiceCol_(headers, 'Especialidad') >= 0 ? indiceCol_(headers, 'Especialidad') : indiceCol_(headers, 'Linea', true)),
@@ -302,9 +305,23 @@ function leerVentas_() {
   const filasVendidas = [];
   const conteoItemsPorNota = {};
 
+  // Lista normalizada de líneas excluidas en la 1ª columna titulada 'Linea'
+  const lineasExcluidasMap = {};
+  (CFG.LINEAS_EXCLUIDAS || ['OTHERS', 'OTHER', 'PRINTER', 'PRINTERS']).forEach(function(palabra) {
+    lineasExcluidasMap[normalizar_(palabra)] = true;
+  });
+
   rows.forEach(function(r, idxFila) {
     const st = c.status >= 0 ? normalizar_(r[c.status]) : '';
     if (st !== 'sold') return;
+
+    // Excluir de las 3 pestañas todo lo que diga OTHERS o PRINTER en la columna titulada 'Linea' (Columna L / 1ª Linea)
+    if (c.modelo >= 0) {
+      const valLinea = normalizar_(r[c.modelo]);
+      if (lineasExcluidasMap[valLinea] || valLinea.indexOf('printer') >= 0 || valLinea === 'others' || valLinea === 'other') {
+        return;
+      }
+    }
 
     let anio = 0, mes = 0, dia = 1;
     const yCelda = c.anio >= 0 ? Math.round(aNumero_(r[c.anio])) : 0;
@@ -451,9 +468,9 @@ function leerDeCache_(clave) {
 
 function limpiarCache() {
   const cache = CacheService.getScriptCache();
-  const partes = parseInt(cache.get('ventas2026_v9_partes'), 10) || 0;
-  const claves = ['ventas2026_v9_partes'];
-  for (let i = 0; i < partes; i++) claves.push('ventas2026_v9_' + i);
+  const partes = parseInt(cache.get('ventas2026_v10_partes'), 10) || 0;
+  const claves = ['ventas2026_v10_partes'];
+  for (let i = 0; i < partes; i++) claves.push('ventas2026_v10_' + i);
   cache.removeAll(claves);
   return { ok: true };
 }
@@ -463,12 +480,12 @@ function getDashboardData(forzarRecarga) {
   try {
     let ventas = null;
     if (!forzarRecarga) {
-      const enCache = leerDeCache_('ventas2026_v9');
+      const enCache = leerDeCache_('ventas2026_v10');
       if (enCache) ventas = JSON.parse(enCache);
     }
     if (!ventas) {
       ventas = leerVentas_();
-      try { guardarEnCache_('ventas2026_v9', JSON.stringify(ventas)); } catch (e) {}
+      try { guardarEnCache_('ventas2026_v10', JSON.stringify(ventas)); } catch (e) {}
     }
 
     const metas = getMetas();
@@ -1231,4 +1248,100 @@ function guardarInventarioModelos(payload) {
   } finally {
     try { lock.releaseLock(); } catch (e) {}
   }
+}
+/**
+ * ============================================================================
+ *  DIAGNÓSTICO DE SOLO LECTURA (NO MODIFICA TU DASHBOARD NI TUS HOJAS)
+ *  Calcula el monto exacto de Ventas (Columna R) excluyendo OTHERS y PRINTER
+ * ============================================================================
+ */
+function auditarVentasSinOthersPrinter() {
+  const ANIO_CONSULTA = 2026;
+
+  const { headers, rows } = leerHojaCompleta_(CFG.HOJA_VENTAS);
+  const cAnio   = indiceCol_(headers, 'Year') >= 0 ? indiceCol_(headers, 'Year') : 0;
+  const cMesTxt = indiceCol_(headers, 'Sale Month') >= 0 ? indiceCol_(headers, 'Sale Month') : 2;
+  const cFecha  = indiceCol_(headers, 'Date');
+  const cStatus = indiceCol_(headers, 'Status');
+  const cBaseR  = indiceCol_(headers, 'BASE IMPONIBLE') >= 0 ? indiceCol_(headers, 'BASE IMPONIBLE') : 17;
+  const cModelo = indiceCol_(headers, 'Linea', false) >= 0 ? indiceCol_(headers, 'Linea', false) : 12; // Columna M
+  const cEspec  = (headers.length > 35 && normalizar_(headers[35]) === 'linea')
+    ? 12 // Columna L
+    : (indiceCol_(headers, 'Especialidad') >= 0 ? indiceCol_(headers, 'Especialidad') : indiceCol_(headers, 'Linea', true));
+
+  let totalActual2026 = 0;
+  let restarOthers2026 = 0;
+  let restarPrinter2026 = 0;
+  let filasOthers2026 = 0;
+  let filasPrinter2026 = 0;
+
+  const resumenPorAnio = {};
+
+  rows.forEach(function(r) {
+    const st = cStatus >= 0 ? normalizar_(r[cStatus]) : '';
+    if (st !== 'sold') return;
+
+    // Resolver año igual que en Code.gs
+    let anio = Math.round(aNumero_(r[cAnio]));
+    const mTxt = normalizar_(r[cMesTxt]);
+    if (!(anio >= 2000 && MAPA_MESES[mTxt])) {
+      const f = cFecha >= 0 ? aFecha_(r[cFecha]) : null;
+      if (f) anio = f.getFullYear();
+    }
+    if (!anio) return;
+
+    const ventaR = aNumero_(r[cBaseR]);
+    if (ventaR === 0) return;
+
+    const modTxt = String(r[cModelo] || '').trim().toUpperCase();
+    let espTxt = String(r[cEspec] || '').trim().toUpperCase();
+    if (!espTxt || espTxt === 'NAN') espTxt = 'OTHERS';
+
+    const esPrinter = modTxt.indexOf('PRINTER') >= 0 || espTxt.indexOf('PRINTER') >= 0;
+    const esOthers  = !esPrinter && (modTxt === 'OTHERS' || modTxt === 'OTHER' || espTxt === 'OTHERS' || espTxt === 'OTHER');
+
+    if (!resumenPorAnio[anio]) {
+      resumenPorAnio[anio] = { actual: 0, sinAmbos: 0, others: 0, printer: 0 };
+    }
+    resumenPorAnio[anio].actual += ventaR;
+    if (esPrinter) resumenPorAnio[anio].printer += ventaR;
+    else if (esOthers) resumenPorAnio[anio].others += ventaR;
+    else resumenPorAnio[anio].sinAmbos += ventaR;
+
+    if (anio === ANIO_CONSULTA) {
+      totalActual2026 += ventaR;
+      if (esPrinter) {
+        restarPrinter2026 += ventaR;
+        filasPrinter2026++;
+      } else if (esOthers) {
+        restarOthers2026 += ventaR;
+        filasOthers2026++;
+      }
+    }
+  });
+
+  const nuevoTotal2026 = totalActual2026 - restarOthers2026 - restarPrinter2026;
+  const fmt = function(n) {
+    return '$' + Math.round(n).toLocaleString('en-US') + ' (exacto: $' + n.toFixed(2) + ')';
+  };
+
+  Logger.log('============================================================');
+  Logger.log('📊 SIMULACIÓN DE VENTAS ' + ANIO_CONSULTA + ' (COLUMNA R - BASE IMPONIBLE)');
+  Logger.log('============================================================');
+  Logger.log('1) Venta Total Actual en Dashboard : ' + fmt(totalActual2026));
+  Logger.log('2) (-) Línea / Modelo OTHERS       : -' + fmt(restarOthers2026) + ' [' + filasOthers2026 + ' filas]');
+  Logger.log('3) (-) Línea / Modelo PRINTER      : -' + fmt(restarPrinter2026) + ' [' + filasPrinter2026 + ' filas]');
+  Logger.log('------------------------------------------------------------');
+  Logger.log('✅ NUEVO MONTO DE VENTAS SIN AMBAS : ' + fmt(nuevoTotal2026));
+  Logger.log('============================================================');
+
+  Object.keys(resumenPorAnio).sort().forEach(function(y) {
+    const d = resumenPorAnio[y];
+    Logger.log(
+      'Año ' + y + ' -> Actual: $' + Math.round(d.actual).toLocaleString('en-US') +
+      ' | Sin OTHERS/PRINTER: $' + Math.round(d.sinAmbos).toLocaleString('en-US') +
+      ' (OTHERS: $' + Math.round(d.others).toLocaleString('en-US') +
+      ', PRINTER: $' + Math.round(d.printer).toLocaleString('en-US') + ')'
+    );
+  });
 }
