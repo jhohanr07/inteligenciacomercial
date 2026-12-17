@@ -35,6 +35,12 @@ const CFG = {
   // Valores a excluir de la 1ª columna 'Linea' (Columna L / M de Modelo en Sales)
   LINEAS_EXCLUIDAS: ['OTHERS', 'OTHER', 'PRINTER', 'PRINTERS'],
 
+  // Columnas en la pestaña 'Vendors' para el portal de vendedores (/vendedores)
+  COL_NOMBRE_VENDORS:  1, // Columna B (índice 1 en base cero: Nombre y Apellido en 'Vendors')
+  COL_USUARIO_VENDORS: 4, // Columna E (índice 4 en base cero: Usuario generado)
+  COL_CLAVE_VENDORS:   5, // Columna F (índice 5 en base cero: Clave alfanumérica de 8 caracteres)
+  LONGITUD_CLAVE_VEND: 8, // 8 dígitos alfanuméricos
+
   ANIO_META: 2026,
   META_GLOBAL_DEFECTO: 5000000,
 
@@ -143,6 +149,8 @@ function doPost(e) {
         return respuestaJSON_(guardarProyeccionAnual(body.payload));
       case 'guardarInventarioModelos':
         return respuestaJSON_(guardarInventarioModelos(body.payload));
+      case 'getVendedorDashboardData':
+        return respuestaJSON_(getVendedorDashboardData(!!body.forzar, body.auth));
       default:
         return respuestaJSON_({ ok: false, error: 'Acción no reconocida: ' + accion });
     }
@@ -1249,99 +1257,417 @@ function guardarInventarioModelos(payload) {
     try { lock.releaseLock(); } catch (e) {}
   }
 }
+
+
+/* ========================================================================= */
+/* PORTAL EXCLUSIVO DE VENDEDORES (/vendedores) · COLUMNAS E Y F EN VENDORS  */
+/* El enlace principal de Administrador (index.html -> getDashboardData)     */
+/* permanece intacto y abre directo sin pedir usuario ni clave.              */
+/* ========================================================================= */
+
 /**
- * ============================================================================
- *  DIAGNÓSTICO DE SOLO LECTURA (NO MODIFICA TU DASHBOARD NI TUS HOJAS)
- *  Calcula el monto exacto de Ventas (Columna R) excluyendo OTHERS y PRINTER
- * ============================================================================
+ * Valida Usuario (Columna E, índice 4) y Clave (Columna F, índice 5) en la pestaña 'Vendors'.
  */
-function auditarVentasSinOthersPrinter() {
-  const ANIO_CONSULTA = 2026;
+function autenticarVendedorPortal_(usuarioRaw, claveRaw) {
+  const uInput = String(usuarioRaw == null ? '' : usuarioRaw).trim().toLowerCase();
+  const cInput = String(claveRaw == null ? '' : claveRaw).trim();
 
-  const { headers, rows } = leerHojaCompleta_(CFG.HOJA_VENTAS);
-  const cAnio   = indiceCol_(headers, 'Year') >= 0 ? indiceCol_(headers, 'Year') : 0;
-  const cMesTxt = indiceCol_(headers, 'Sale Month') >= 0 ? indiceCol_(headers, 'Sale Month') : 2;
-  const cFecha  = indiceCol_(headers, 'Date');
-  const cStatus = indiceCol_(headers, 'Status');
-  const cBaseR  = indiceCol_(headers, 'BASE IMPONIBLE') >= 0 ? indiceCol_(headers, 'BASE IMPONIBLE') : 17;
-  const cModelo = indiceCol_(headers, 'Linea', false) >= 0 ? indiceCol_(headers, 'Linea', false) : 12; // Columna M
-  const cEspec  = (headers.length > 35 && normalizar_(headers[35]) === 'linea')
-    ? 12 // Columna L
-    : (indiceCol_(headers, 'Especialidad') >= 0 ? indiceCol_(headers, 'Especialidad') : indiceCol_(headers, 'Linea', true));
+  if (!uInput || !cInput) {
+    return { ok: false, error: 'Ingresa tu usuario y tu clave de acceso.' };
+  }
 
-  let totalActual2026 = 0;
-  let restarOthers2026 = 0;
-  let restarPrinter2026 = 0;
-  let filasOthers2026 = 0;
-  let filasPrinter2026 = 0;
+  const sh = obtenerSpreadsheet_().getSheetByName(CFG.HOJA_VENDEDORES);
+  if (!sh || sh.getLastRow() < 2) {
+    return { ok: false, error: 'No se encontró la pestaña Vendors para validar tus credenciales.' };
+  }
 
-  const resumenPorAnio = {};
+  const datos = sh.getDataRange().getValues();
+  const headers = datos[0].map(function(h) { return String(h == null ? '' : h).trim(); });
 
-  rows.forEach(function(r) {
-    const st = cStatus >= 0 ? normalizar_(r[cStatus]) : '';
-    if (st !== 'sold') return;
+  const iVend = indiceCol_(headers, 'Vendors') >= 0 ? indiceCol_(headers, 'Vendors') : CFG.COL_NOMBRE_VENDORS;
+  const iTipo = indiceCol_(headers, 'Tipo de Vendedor');
+  const iUser = headers.length > CFG.COL_USUARIO_VENDORS ? CFG.COL_USUARIO_VENDORS : indiceCol_(headers, 'Usuario');
+  const iPass = headers.length > CFG.COL_CLAVE_VENDORS ? CFG.COL_CLAVE_VENDORS : indiceCol_(headers, 'Clave');
 
-    // Resolver año igual que en Code.gs
-    let anio = Math.round(aNumero_(r[cAnio]));
-    const mTxt = normalizar_(r[cMesTxt]);
-    if (!(anio >= 2000 && MAPA_MESES[mTxt])) {
-      const f = cFecha >= 0 ? aFecha_(r[cFecha]) : null;
-      if (f) anio = f.getFullYear();
-    }
-    if (!anio) return;
+  if (iUser < 0 || iPass < 0) {
+    return {
+      ok: false,
+      error: 'Faltan las columnas Usuario (Columna E) y Clave (Columna F) en la pestaña Vendors.'
+    };
+  }
 
-    const ventaR = aNumero_(r[cBaseR]);
-    if (ventaR === 0) return;
+  for (let i = 1; i < datos.length; i++) {
+    const fila = datos[i];
+    const nombreVend = String(fila[iVend] || '').trim();
+    const tipoNorm = iTipo >= 0 ? normalizar_(fila[iTipo]) : '';
+    const userCelda = String(fila[iUser] == null ? '' : fila[iUser]).trim().toLowerCase();
+    const passCelda = String(fila[iPass] == null ? '' : fila[iPass]).trim();
 
-    const modTxt = String(r[cModelo] || '').trim().toUpperCase();
-    let espTxt = String(r[cEspec] || '').trim().toUpperCase();
-    if (!espTxt || espTxt === 'NAN') espTxt = 'OTHERS';
-
-    const esPrinter = modTxt.indexOf('PRINTER') >= 0 || espTxt.indexOf('PRINTER') >= 0;
-    const esOthers  = !esPrinter && (modTxt === 'OTHERS' || modTxt === 'OTHER' || espTxt === 'OTHERS' || espTxt === 'OTHER');
-
-    if (!resumenPorAnio[anio]) {
-      resumenPorAnio[anio] = { actual: 0, sinAmbos: 0, others: 0, printer: 0 };
-    }
-    resumenPorAnio[anio].actual += ventaR;
-    if (esPrinter) resumenPorAnio[anio].printer += ventaR;
-    else if (esOthers) resumenPorAnio[anio].others += ventaR;
-    else resumenPorAnio[anio].sinAmbos += ventaR;
-
-    if (anio === ANIO_CONSULTA) {
-      totalActual2026 += ventaR;
-      if (esPrinter) {
-        restarPrinter2026 += ventaR;
-        filasPrinter2026++;
-      } else if (esOthers) {
-        restarOthers2026 += ventaR;
-        filasOthers2026++;
+    if (!userCelda || !passCelda) continue;
+    if (userCelda === uInput && passCelda === cInput) {
+      if (tipoNorm === 'inactivo') {
+        return { ok: false, error: 'Tu usuario figura como inactivo en el catálogo.' };
       }
+      if (!nombreVend) {
+        return { ok: false, error: 'Tu fila en Vendors no tiene nombre de vendedor en la Columna B.' };
+      }
+      return {
+        ok: true,
+        vendedor: nombreVend,
+        usuario: userCelda
+      };
     }
+  }
+
+  return { ok: false, error: 'Usuario o clave incorrectos. Verifica tus datos e intenta de nuevo.' };
+}
+
+/**
+ * Calcula la Carrera Comercial en Porcentaje (%) (Opción B: Venta Vendedor / Venta Total Empresa)
+ * pre-agrupada por Año, Mes y Criterio ('vb', 'vc', 'vf'), SIN enviar ningún monto en USD ($).
+ */
+function construirCarreraParticipacionPct_(ventasTodas, catVend) {
+  const inactivos = (catVend && catVend.inactivos) ? catVend.inactivos : {};
+  const criterios = ['vb', 'vc', 'vf'];
+  const resultado = { vb: {}, vc: {}, vf: {} };
+
+  const aniosSet = {};
+  const vendedoresActivosSet = {};
+  ventasTodas.forEach(function(v) {
+    if (v.y) aniosSet[v.y] = true;
+    const vn = normalizar_(v.vend);
+    if (v.vend && !inactivos[vn]) vendedoresActivosSet[v.vend] = true;
+  });
+  const listaAnios = Object.keys(aniosSet).map(Number);
+
+  function calcularRankingPeriodo_(criterio, filtroAnio, filtroMes) {
+    const acumPorVend = {};
+    let totalEmpresa = 0;
+
+    ventasTodas.forEach(function(v) {
+      if (filtroAnio !== 'ALL' && v.y !== filtroAnio) return;
+      if (filtroMes !== 'ALL' && v.m !== filtroMes) return;
+      const vn = normalizar_(v.vend);
+      if (inactivos[vn]) return;
+
+      const monto = Number(v[criterio]) || 0;
+      acumPorVend[v.vend] = (acumPorVend[v.vend] || 0) + monto;
+      totalEmpresa += monto;
+    });
+
+    if (filtroAnio === CFG.ANIO_META || filtroAnio === 'ALL') {
+      Object.keys(vendedoresActivosSet).forEach(function(nom) {
+        if (acumPorVend[nom] == null) acumPorVend[nom] = 0;
+      });
+    }
+
+    const lista = Object.keys(acumPorVend).map(function(nom) {
+      const val = Math.max(0, acumPorVend[nom]);
+      const pct = totalEmpresa > 0 ? (val / totalEmpresa) * 100 : 0;
+      return {
+        vendedor: nom,
+        pct: Math.round(pct * 100) / 100
+      };
+    });
+
+    lista.sort(function(a, b) {
+      if (b.pct !== a.pct) return b.pct - a.pct;
+      return a.vendedor.localeCompare(b.vendedor, 'es');
+    });
+
+    return lista;
+  }
+
+  criterios.forEach(function(crit) {
+    resultado[crit]['ALL_ALL'] = calcularRankingPeriodo_(crit, 'ALL', 'ALL');
+    for (let m = 1; m <= 12; m++) {
+      resultado[crit]['ALL_' + m] = calcularRankingPeriodo_(crit, 'ALL', m);
+    }
+    listaAnios.forEach(function(y) {
+      resultado[crit][y + '_ALL'] = calcularRankingPeriodo_(crit, y, 'ALL');
+      for (let m = 1; m <= 12; m++) {
+        const rkMes = calcularRankingPeriodo_(crit, y, m);
+        if (rkMes.some(function(x) { return x.pct > 0; })) {
+          resultado[crit][y + '_' + m] = rkMes;
+        }
+      }
+    });
   });
 
-  const nuevoTotal2026 = totalActual2026 - restarOthers2026 - restarPrinter2026;
-  const fmt = function(n) {
-    return '$' + Math.round(n).toLocaleString('en-US') + ' (exacto: $' + n.toFixed(2) + ')';
-  };
+  return resultado;
+}
 
-  Logger.log('============================================================');
-  Logger.log('📊 SIMULACIÓN DE VENTAS ' + ANIO_CONSULTA + ' (COLUMNA R - BASE IMPONIBLE)');
-  Logger.log('============================================================');
-  Logger.log('1) Venta Total Actual en Dashboard : ' + fmt(totalActual2026));
-  Logger.log('2) (-) Línea / Modelo OTHERS       : -' + fmt(restarOthers2026) + ' [' + filasOthers2026 + ' filas]');
-  Logger.log('3) (-) Línea / Modelo PRINTER      : -' + fmt(restarPrinter2026) + ' [' + filasPrinter2026 + ' filas]');
-  Logger.log('------------------------------------------------------------');
-  Logger.log('✅ NUEVO MONTO DE VENTAS SIN AMBAS : ' + fmt(nuevoTotal2026));
-  Logger.log('============================================================');
+/**
+ * Endpoint exclusivo consumido por 'vendedores.html' (enlace /vendedores en Vercel).
+ * Filtra en los servidores de Google para que solo viajen las ventas y la meta
+ * del vendedor autenticado (con viva = 0) más la Carrera en Porcentajes (%).
+ */
+function getVendedorDashboardData(forzarRecarga, auth) {
+  try {
+    const sesion = autenticarVendedorPortal_(auth && auth.usuario, auth && auth.clave);
+    if (!sesion.ok) {
+      return { ok: false, requiereLogin: true, error: sesion.error };
+    }
 
-  Object.keys(resumenPorAnio).sort().forEach(function(y) {
-    const d = resumenPorAnio[y];
-    Logger.log(
-      'Año ' + y + ' -> Actual: $' + Math.round(d.actual).toLocaleString('en-US') +
-      ' | Sin OTHERS/PRINTER: $' + Math.round(d.sinAmbos).toLocaleString('en-US') +
-      ' (OTHERS: $' + Math.round(d.others).toLocaleString('en-US') +
-      ', PRINTER: $' + Math.round(d.printer).toLocaleString('en-US') + ')'
+    let ventasTodas = null;
+    if (!forzarRecarga) {
+      const enCache = leerDeCache_('ventas2026_v10');
+      if (enCache) ventasTodas = JSON.parse(enCache);
+    }
+    if (!ventasTodas) {
+      ventasTodas = leerVentas_();
+      try { guardarEnCache_('ventas2026_v10', JSON.stringify(ventasTodas)); } catch (e) {}
+    }
+
+    const metasTodas = getMetas();
+    const catVend = leerCatalogoVendedores_();
+    const carreraPct = construirCarreraParticipacionPct_(ventasTodas, catVend);
+
+    const vendNorm = normalizar_(sesion.vendedor);
+    const misVentas = ventasTodas
+      .filter(function(v) { return normalizar_(v.vend) === vendNorm; })
+      .map(function(v) {
+        const copia = Object.assign({}, v);
+        copia.viva = 0;
+        copia.finCred = 0;
+        return copia;
+      });
+
+    const misMetasLista = (metasTodas.vendedores || []).filter(function(m) {
+      return normalizar_(m.vendedor) === vendNorm;
+    });
+    const miTotalMeta = misMetasLista.reduce(function(a, m) { return a + (Number(m.total) || 0); }, 0);
+    const tieneCiudad = misVentas.some(function(v) { return v.ciu && v.ciu !== ''; });
+
+    return {
+      ok: true,
+      sesion: { rol: 'vendedor', nombre: sesion.vendedor, vendedor: sesion.vendedor, usuario: sesion.usuario },
+      carreraPct: carreraPct,
+      ventas: misVentas,
+      metas: {
+        global: Math.round(miTotalMeta * 100) / 100,
+        vendedores: misMetasLista
+      },
+      metasRegiones: [],
+      anioMeta: CFG.ANIO_META,
+      tieneCiudad: tieneCiudad,
+      catalogoTipos: catVend.tipoPorNombre,
+      actualizado: new Date().toISOString()
+    };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+
+/* ========================================================================= */
+/* GENERADOR AUTOMÁTICO DE USUARIOS (COL. E) Y CLAVES DE 8 CARACTERES (COL. F)*/
+/* Basado en el Nombre y Apellido de la Columna B ('Vendors')                */
+/* ========================================================================= */
+
+/**
+ * Crea el menú superior '🔐 Accesos Vendedores' en Google Sheets.
+ */
+function crearMenuAccesosVendedores_() {
+  try {
+    SpreadsheetApp.getUi()
+      .createMenu('🔐 Accesos Vendedores')
+      .addItem('Generar Usuarios y Claves Faltantes (Cols. E y F)', 'generarUsuariosYClavesVendedores')
+      .addToUi();
+  } catch (e) {}
+}
+
+/**
+ * Construye un nombre de usuario limpio a partir del Nombre y Apellido (Columna B):
+ * - Toma la inicial del primer nombre + el último apellido (ej. 'Eliezer Rea' -> 'erea',
+ *   'Maria del Valle Caraballo' -> 'mcaraballo', 'Maikel Peña' -> 'mpena').
+ * - Si ya existe otro vendedor con ese usuario (ej. 'Alejandra Garcia' y 'Dayana Garcia',
+ *   o 'Eliezer Rea' y 'Miguel Angel Rea' si coincidiera la inicial), agrega letras
+ *   adicionales del nombre o un número consecutivo para garantizar que sea 100% único.
+ */
+function construirUsuarioDesdeNombreColB_(nombreCompleto, mapaUsuariosExistentes) {
+  const limpio = String(nombreCompleto || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // Quita tildes y convierte ñ -> n
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const partes = limpio.split(' ').filter(Boolean);
+  if (!partes.length) return '';
+
+  const primerNombre = partes[0];
+  const ultimoApellido = partes.length > 1 ? partes[partes.length - 1] : '';
+
+  // Base principal: inicial del nombre + último apellido (ej. erea, jcartaya, mcaraballo)
+  let base = ultimoApellido ? (primerNombre.charAt(0) + ultimoApellido) : primerNombre;
+  if (!mapaUsuariosExistentes[base]) {
+    return base;
+  }
+
+  // Desempate 1: si hay segundo nombre (ej. 'Miguel Angel Rea' vs 'Maria Rea'), usar inicial 2do nombre
+  if (partes.length >= 3) {
+    const conSegundaInicial = primerNombre.charAt(0) + partes[1].charAt(0) + ultimoApellido;
+    if (!mapaUsuariosExistentes[conSegundaInicial]) {
+      return conSegundaInicial;
+    }
+  }
+
+  // Desempate 2: usar primeras 2 o 3 letras del primer nombre + apellido
+  for (let letras = 2; letras <= Math.min(4, primerNombre.length); letras++) {
+    const candidato = primerNombre.slice(0, letras) + ultimoApellido;
+    if (!mapaUsuariosExistentes[candidato]) {
+      return candidato;
+    }
+  }
+
+  // Desempate final numérico (ej. mgarcia2, mgarcia3...)
+  let contador = 2;
+  while (mapaUsuariosExistentes[base + contador]) {
+    contador++;
+  }
+  return base + contador;
+}
+
+/**
+ * Genera una clave aleatoria alfanumérica de 8 caracteres (letras mayúsculas,
+ * minúsculas y números, excluyendo caracteres confusos como 0/O y 1/l/I).
+ */
+function generarClaveAlfanumerica8_(longitud) {
+  const tam = longitud || CFG.LONGITUD_CLAVE_VEND || 8;
+  const mayus = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const minus = 'abcdefghijkmnopqrstuvwxyz';
+  const nums  = '23456789';
+  const todos = mayus + minus + nums;
+
+  // Aseguramos al menos 1 mayúscula, 1 minúscula y 2 números para buena seguridad
+  const chars = [
+    mayus.charAt(Math.floor(Math.random() * mayus.length)),
+    minus.charAt(Math.floor(Math.random() * minus.length)),
+    nums.charAt(Math.floor(Math.random() * nums.length)),
+    nums.charAt(Math.floor(Math.random() * nums.length))
+  ];
+  while (chars.length < tam) {
+    chars.push(todos.charAt(Math.floor(Math.random() * todos.length)));
+  }
+
+  // Mezclar posiciones aleatoriamente (algoritmo Fisher-Yates)
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}
+
+/**
+ * Lee la Columna B ('Vendors') de la pestaña 'Vendors' y rellena automáticamente
+ * los Usuarios faltantes en la Columna E y las Claves de 8 dígitos alfanuméricos
+ * en la Columna F, respetando los que ya estén creados e ignorando códigos tipo 'V-0005' o Inactivos.
+ */
+function generarUsuariosYClavesVendedores() {
+  const ss = obtenerSpreadsheet_();
+  const sh = ss.getSheetByName(CFG.HOJA_VENDEDORES);
+  if (!sh) {
+    throw new Error('No se encontró la pestaña "' + CFG.HOJA_VENDEDORES + '".');
+  }
+
+  const colNombre = CFG.COL_NOMBRE_VENDORS + 1;   // Columna B (2 en base 1)
+  const colUsuario = CFG.COL_USUARIO_VENDORS + 1; // Columna E (5 en base 1)
+  const colClave = CFG.COL_CLAVE_VENDORS + 1;     // Columna F (6 en base 1)
+
+  // Asegurar encabezados en E1 ('Usuario') y F1 ('Clave') respetando el estilo oscuro de la fila 1
+  const encE = String(sh.getRange(1, colUsuario).getValue() || '').trim();
+  const encF = String(sh.getRange(1, colClave).getValue() || '').trim();
+  if (!encE) sh.getRange(1, colUsuario).setValue('Usuario');
+  if (!encF) sh.getRange(1, colClave).setValue('Clave');
+  sh.getRange(1, colUsuario, 1, 2)
+    .setFontWeight('bold')
+    .setBackground('#0f172a')
+    .setFontColor('#ffffff')
+    .setHorizontalAlignment('center');
+
+  const ultimaFila = sh.getLastRow();
+  if (ultimaFila < 2) return { creados: 0 };
+
+  // Forzar formato texto plano ('@') en Columnas E y F para que Sheets no altere ninguna clave
+  sh.getRange(2, colUsuario, ultimaFila - 1, 2).setNumberFormat('@');
+
+  const maxCol = Math.max(sh.getLastColumn(), colClave);
+  const datos = sh.getRange(1, 1, ultimaFila, maxCol).getValues();
+  const headers = datos[0].map(function(h) { return String(h == null ? '' : h).trim(); });
+
+  const idxNom = CFG.COL_NOMBRE_VENDORS; // Columna B exacta (índice 1)
+  const idxTipo = indiceCol_(headers, 'Tipo de Vendedor');
+  const idxUsr = CFG.COL_USUARIO_VENDORS; // Columna E exacta (índice 4)
+  const idxPwd = CFG.COL_CLAVE_VENDORS;   // Columna F exacta (índice 5)
+
+  // 1ª pasada: registrar todos los usuarios que ya existan en la Columna E para no duplicarlos
+  const usuariosOcupados = {};
+  for (let i = 1; i < datos.length; i++) {
+    const uExistente = String(datos[i][idxUsr] == null ? '' : datos[i][idxUsr]).trim().toLowerCase();
+    if (uExistente) usuariosOcupados[uExistente] = true;
+  }
+
+  // 2ª pasada: generar únicamente los usuarios o claves faltantes en filas válidas
+  const nuevosValoresEF = [];
+  let generados = 0;
+
+  for (let i = 1; i < datos.length; i++) {
+    const r = datos[i];
+    const nombreColB = String(r[idxNom] == null ? '' : r[idxNom]).trim();
+    const tipoVend = idxTipo >= 0 ? normalizar_(r[idxTipo]) : '';
+    let usrActual = String(r[idxUsr] == null ? '' : r[idxUsr]).trim().toLowerCase();
+    let pwdActual = String(r[idxPwd] == null ? '' : r[idxPwd]).trim();
+
+    // Ignorar filas vacías, códigos placeholder como 'V-0005' / 'V-0007' y vendedores 'Inactivo'
+    const esCodigoVacio = /^v-\d+$/i.test(nombreColB);
+    const esInactivo = tipoVend === 'inactivo';
+
+    if (nombreColB && !esCodigoVacio && !esInactivo) {
+      let cambioEnFila = false;
+      if (!usrActual) {
+        usrActual = construirUsuarioDesdeNombreColB_(nombreColB, usuariosOcupados);
+        if (usrActual) {
+          usuariosOcupados[usrActual] = true;
+          cambioEnFila = true;
+        }
+      }
+      if (!pwdActual && usrActual) {
+        pwdActual = generarClaveAlfanumerica8_(CFG.LONGITUD_CLAVE_VEND);
+        cambioEnFila = true;
+      }
+      if (cambioEnFila) generados++;
+    }
+
+    nuevosValoresEF.push([usrActual, pwdActual]);
+  }
+
+  // Escritura masiva en una sola operación sobre las Columnas E y F
+  if (nuevosValoresEF.length > 0) {
+    sh.getRange(2, colUsuario, nuevosValoresEF.length, 2).setValues(nuevosValoresEF);
+    sh.setColumnWidth(colUsuario, 155);
+    sh.setColumnWidth(colClave, 135);
+  }
+
+  SpreadsheetApp.flush();
+
+  try {
+    SpreadsheetApp.getUi().alert(
+      '🔐 Accesos de Vendedores Listos',
+      'Proceso completado en la pestaña "Vendors":\n\n' +
+      '• Nuevas credenciales generadas: ' + generados + '\n' +
+      '• Columna E: Usuario (basado en Nombre y Apellido de Columna B)\n' +
+      '• Columna F: Clave alfanumérica de 8 caracteres\n\n' +
+      '(Los usuarios previos se respetaron intactos y los códigos tipo V-0005 fueron omitidos).',
+      SpreadsheetApp.getUi().ButtonSet.OK
     );
-  });
+  } catch (e) {
+    Logger.log('Credenciales generadas en Vendors (Cols E y F): ' + generados);
+  }
+
+  return { ok: true, generados: generados };
 }

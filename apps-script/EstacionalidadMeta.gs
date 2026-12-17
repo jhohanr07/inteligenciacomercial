@@ -24,6 +24,9 @@ function onOpen() {
       .createMenu('📊 Estacionalidad 2027')
       .addItem('Generar / Actualizar Hoja Estacionalidad', 'generarHojaEstacionalidadMeta')
       .addToUi();
+    if (typeof crearMenuAccesosVendedores_ === 'function') {
+      crearMenuAccesosVendedores_();
+    }
   } catch (e) {}
 }
 
@@ -555,6 +558,9 @@ function leerVentasRespaldoEst_(ss) {
   for (let i = 1; i < datos.length; i++) {
     const r = datos[i];
     if (iStatus >= 0 && String(r[iStatus] || '').trim().toLowerCase() !== 'sold') continue;
+    const iLinea = headers.indexOf('linea') >= 0 ? headers.indexOf('linea') : 11;
+    const valLin = String(r[iLinea] || '').trim().toLowerCase();
+    if (valLin === 'others' || valLin === 'other' || valLin.indexOf('printer') >= 0) continue;
     const anio = Math.round(Number(r[0]) || 0);
     const mesTxt = String(r[2] || '').trim().toLowerCase();
     const mes = mapaMes[mesTxt] || 0;
