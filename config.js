@@ -13,7 +13,7 @@
  * ============================================================================
  */
 window.DASHBOARD_CONFIG = {
-  APPS_SCRIPT_URL: 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT',
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbw3RH6OnTRR5qt7cW9mJDpr3GB4tpb8n_oc4YQwTOllMYg2Wp3KC19_wKCduN1VlrSSqQ/exec',
   API_TOKEN: '',
   PIN_ACCESO: ''
 };
